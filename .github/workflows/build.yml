@@ -26,10 +26,25 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Package Artifacts
+        shell: pwsh
         run: |
-          mkdir dist
-          cp -r build/GardenAmpSuite_artefacts/VST3/* dist/
-          cp -r build/GardenAmpSuite_artefacts/Standalone/* dist/
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $artefactsRoot = "build/GardenAmpSuite_artefacts"
+          if (Test-Path "$artefactsRoot/Release/VST3") {
+            Copy-Item -Path "$artefactsRoot/Release/VST3/*" -Destination "dist/" -Recurse -Force
+          } elseif (Test-Path "$artefactsRoot/VST3") {
+            Copy-Item -Path "$artefactsRoot/VST3/*" -Destination "dist/" -Recurse -Force
+          } else {
+            Get-ChildItem -Path $artefactsRoot -Filter "*.vst3" -Recurse | Copy-Item -Destination "dist/" -Recurse -Force
+          }
+
+          if (Test-Path "$artefactsRoot/Release/Standalone") {
+            Copy-Item -Path "$artefactsRoot/Release/Standalone/*" -Destination "dist/" -Recurse -Force
+          } elseif (Test-Path "$artefactsRoot/Standalone") {
+            Copy-Item -Path "$artefactsRoot/Standalone/*" -Destination "dist/" -Recurse -Force
+          } else {
+            Get-ChildItem -Path $artefactsRoot -Filter "*Standalone*.exe" -Recurse | Copy-Item -Destination "dist/" -Force
+          }
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
