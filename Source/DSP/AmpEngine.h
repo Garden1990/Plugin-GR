@@ -24,17 +24,17 @@ public:
         bool bypass = false;
         int oversampleOrder = 1; // 1 -> 2x, 2 -> 4x, 3 -> 8x
         int model = FriedmanBE100;
-        float gain = 5.0f;      // 0..10
-        float bass = 5.0f;      // 0..10
-        float mid = 5.0f;       // 0..10
-        float treble = 5.0f;    // 0..10
-        float presence = 5.0f;  // 0..10
-        float depth = 5.0f;     // 0..10
-        float master = 5.0f;    // 0..10
+        float gain = 5.0f;
+        float bass = 5.0f;
+        float mid = 5.0f;
+        float treble = 5.0f;
+        float presence = 5.0f;
+        float depth = 5.0f;
+        float master = 5.0f;
         bool switch1 = false;
         bool switch2 = false;
-        float extra1 = 5.0f;    // 0..10
-        float extra2 = 5.0f;    // 0..10
+        float extra1 = 5.0f;
+        float extra2 = 5.0f;
     };
 
     void prepare(const juce::dsp::ProcessSpec& spec)
@@ -97,20 +97,16 @@ public:
 
                 float x = data[i];
 
-                // 1. Entrada y realce previo caracteristico del circuito
                 x = preHPF[ch].processSample(x);
                 x = preEmphasis[ch].processSample(x);
 
-                // 2. Primera etapa de triodo
                 const float g1 = v.stage1Drive * (0.35f + 1.65f * std::pow(currentGainNorm, 1.35f));
                 x = asymmetricTubeStage(x * g1, v.asym1);
                 x = interHPF1[ch].processSample(x);
 
-                // 3. Segunda etapa de triodo
                 const float g2 = v.stage2Drive * (0.30f + 1.85f * currentGainNorm);
                 x = asymmetricTubeStage(x * g2, v.asym2);
 
-                // 4. Tercera etapa para amplis High-Gain
                 if (v.numStages >= 3)
                 {
                     x = interHPF2[ch].processSample(x);
@@ -118,18 +114,15 @@ public:
                     x = asymmetricTubeStage(x * g3, v.asym3);
                 }
 
-                // 5. Tone Stack
                 x = lowShelf[ch].processSample(x);
                 x = midPeak[ch].processSample(x);
                 x = highShelf[ch].processSample(x);
 
-                // 6. Etapa de potencia (Master + Presence + Depth + Sag)
                 const float pwrDrive = v.powerDrive * (0.4f + 1.4f * currentMasterNorm);
                 x = powerAmpSaturation(x * pwrDrive, v.powerComp);
                 x = depthFilter[ch].processSample(x);
                 x = presenceFilter[ch].processSample(x);
 
-                // 7. Limpieza DC y suavizado ultrasonico suave
                 x = dcBlocker[ch].processSample(x);
                 x = cabLPF[ch].processSample(x);
 
@@ -190,136 +183,68 @@ private:
         switch (model)
         {
             case FenderTwin:
-                v.preHpfHz = 42.0f;
-                v.preShelfHz = 3200.0f;
-                v.preShelfDb = (sw1 ? 4.5f : 1.0f) + e1 * 2.0f;
-                v.numStages = 2;
-                v.stage1Drive = 1.35f;
-                v.stage2Drive = sw2 ? 1.85f : 1.25f;
-                v.asym1 = 0.06f; v.asym2 = -0.06f;
-                v.interHpf1Hz = 50.0f;
+                v.preHpfHz = 42.0f; v.preShelfHz = 3200.0f; v.preShelfDb = (sw1 ? 4.5f : 1.0f) + e1 * 2.0f;
+                v.numStages = 2; v.stage1Drive = 1.35f; v.stage2Drive = sw2 ? 1.85f : 1.25f;
+                v.asym1 = 0.06f; v.asym2 = -0.06f; v.interHpf1Hz = 50.0f;
                 v.bassHz = 95.0f; v.midHz = 520.0f; v.midQ = 0.8f; v.trebleHz = 3400.0f;
-                v.midScoopBaseDb = -3.0f;
-                v.powerDrive = 1.15f + e2 * 0.25f; v.powerComp = 0.15f; v.outputTrim = 0.72f;
+                v.midScoopBaseDb = -3.0f; v.powerDrive = 1.15f + e2 * 0.25f; v.powerComp = 0.15f; v.outputTrim = 0.72f;
                 break;
-
             case VoxAC30:
-                v.preHpfHz = 65.0f;
-                v.preShelfHz = 2200.0f;
-                v.preShelfDb = 3.5f + e1 * 2.0f;
-                v.numStages = 2;
-                v.stage1Drive = 1.85f;
-                v.stage2Drive = sw2 ? 2.65f : 2.05f;
-                v.asym1 = 0.14f; v.asym2 = -0.10f;
-                v.interHpf1Hz = 85.0f;
+                v.preHpfHz = 65.0f; v.preShelfHz = 2200.0f; v.preShelfDb = 3.5f + e1 * 2.0f;
+                v.numStages = 2; v.stage1Drive = 1.85f; v.stage2Drive = sw2 ? 2.65f : 2.05f;
+                v.asym1 = 0.14f; v.asym2 = -0.10f; v.interHpf1Hz = 85.0f;
                 v.bassHz = 115.0f; v.midHz = 950.0f; v.midQ = 1.0f; v.trebleHz = 3100.0f;
-                v.midScoopBaseDb = 1.5f;
-                v.powerDrive = 1.55f; v.powerComp = 0.35f + e2 * 0.15f; v.outputTrim = 0.60f;
+                v.midScoopBaseDb = 1.5f; v.powerDrive = 1.55f; v.powerComp = 0.35f + e2 * 0.15f; v.outputTrim = 0.60f;
                 break;
-
             case MesaLoneStar:
-                v.preHpfHz = 55.0f;
-                v.preShelfHz = 1800.0f;
-                v.preShelfDb = (sw1 ? 3.5f : 1.5f) + e1 * 1.5f;
-                v.numStages = 3;
-                v.stage1Drive = 1.9f;
-                v.stage2Drive = 2.1f;
-                v.stage3Drive = sw2 ? 2.4f : 1.55f;
-                v.asym1 = 0.12f; v.asym2 = -0.14f; v.asym3 = 0.10f;
-                v.interHpf1Hz = 75.0f; v.interHpf2Hz = 95.0f;
+                v.preHpfHz = 55.0f; v.preShelfHz = 1800.0f; v.preShelfDb = (sw1 ? 3.5f : 1.5f) + e1 * 1.5f;
+                v.numStages = 3; v.stage1Drive = 1.9f; v.stage2Drive = 2.1f; v.stage3Drive = sw2 ? 2.4f : 1.55f;
+                v.asym1 = 0.12f; v.asym2 = -0.14f; v.asym3 = 0.10f; v.interHpf1Hz = 75.0f; v.interHpf2Hz = 95.0f;
                 v.bassHz = 105.0f; v.midHz = 720.0f; v.midQ = 0.85f; v.trebleHz = 2700.0f;
-                v.midScoopBaseDb = 0.5f;
-                v.powerDrive = 1.45f; v.powerComp = 0.30f + e2 * 0.12f; v.outputTrim = 0.56f;
+                v.midScoopBaseDb = 0.5f; v.powerDrive = 1.45f; v.powerComp = 0.30f + e2 * 0.12f; v.outputTrim = 0.56f;
                 break;
-
             case FriedmanBE100:
-                v.preHpfHz = (sw1 ? 115.0f : 78.0f) + e1 * 22.0f;
-                v.preShelfHz = 1500.0f;
-                v.preShelfDb = 3.2f;
-                v.numStages = 3;
-                v.stage1Drive = 2.5f;
-                v.stage2Drive = 2.9f;
-                v.stage3Drive = sw2 ? 3.2f : 2.35f;
-                v.asym1 = 0.16f; v.asym2 = -0.18f; v.asym3 = 0.14f;
-                v.interHpf1Hz = 105.0f; v.interHpf2Hz = 130.0f;
+                v.preHpfHz = (sw1 ? 115.0f : 78.0f) + e1 * 22.0f; v.preShelfHz = 1500.0f; v.preShelfDb = 3.2f;
+                v.numStages = 3; v.stage1Drive = 2.5f; v.stage2Drive = 2.9f; v.stage3Drive = sw2 ? 3.2f : 2.35f;
+                v.asym1 = 0.16f; v.asym2 = -0.18f; v.asym3 = 0.14f; v.interHpf1Hz = 105.0f; v.interHpf2Hz = 130.0f;
                 v.bassHz = 110.0f; v.midHz = 780.0f; v.midQ = 0.95f; v.trebleHz = 2600.0f;
-                v.midScoopBaseDb = 1.2f;
-                v.powerDrive = 1.65f; v.powerComp = 0.32f + e2 * 0.12f; v.outputTrim = 0.48f;
+                v.midScoopBaseDb = 1.2f; v.powerDrive = 1.65f; v.powerComp = 0.32f + e2 * 0.12f; v.outputTrim = 0.48f;
                 break;
-
             case SoldanoSLO100:
-                v.preHpfHz = (sw1 ? 120.0f : 85.0f) + e1 * 20.0f;
-                v.preShelfHz = 1650.0f;
-                v.preShelfDb = 3.8f;
-                v.numStages = 3;
-                v.stage1Drive = 2.8f;
-                v.stage2Drive = 3.3f;
-                v.stage3Drive = sw2 ? 3.6f : 2.85f;
-                v.asym1 = 0.18f; v.asym2 = -0.22f; v.asym3 = 0.20f;
-                v.interHpf1Hz = 120.0f; v.interHpf2Hz = 150.0f;
+                v.preHpfHz = (sw1 ? 120.0f : 85.0f) + e1 * 20.0f; v.preShelfHz = 1650.0f; v.preShelfDb = 3.8f;
+                v.numStages = 3; v.stage1Drive = 2.8f; v.stage2Drive = 3.3f; v.stage3Drive = sw2 ? 3.6f : 2.85f;
+                v.asym1 = 0.18f; v.asym2 = -0.22f; v.asym3 = 0.20f; v.interHpf1Hz = 120.0f; v.interHpf2Hz = 150.0f;
                 v.bassHz = 100.0f; v.midHz = 820.0f; v.midQ = 0.9f; v.trebleHz = 2900.0f;
-                v.midScoopBaseDb = 0.8f;
-                v.powerDrive = 1.60f; v.powerComp = 0.28f + e2 * 0.12f; v.outputTrim = 0.45f;
+                v.midScoopBaseDb = 0.8f; v.powerDrive = 1.60f; v.powerComp = 0.28f + e2 * 0.12f; v.outputTrim = 0.45f;
                 break;
-
             case DiezelVH4:
-                v.preHpfHz = (sw1 ? 135.0f : 95.0f) + e1 * 25.0f;
-                v.preShelfHz = 1400.0f;
-                v.preShelfDb = 3.5f;
-                v.numStages = 3;
-                v.stage1Drive = 3.0f;
-                v.stage2Drive = 3.6f;
-                v.stage3Drive = sw2 ? 4.0f : 3.2f;
-                v.asym1 = 0.14f; v.asym2 = -0.16f; v.asym3 = 0.15f;
-                v.interHpf1Hz = 135.0f; v.interHpf2Hz = 165.0f;
+                v.preHpfHz = (sw1 ? 135.0f : 95.0f) + e1 * 25.0f; v.preShelfHz = 1400.0f; v.preShelfDb = 3.5f;
+                v.numStages = 3; v.stage1Drive = 3.0f; v.stage2Drive = 3.6f; v.stage3Drive = sw2 ? 4.0f : 3.2f;
+                v.asym1 = 0.14f; v.asym2 = -0.16f; v.asym3 = 0.15f; v.interHpf1Hz = 135.0f; v.interHpf2Hz = 165.0f;
                 v.bassHz = 95.0f; v.midHz = 680.0f; v.midQ = 1.05f; v.trebleHz = 2750.0f;
-                v.midScoopBaseDb = -0.5f + e2 * 2.5f;
-                v.powerDrive = 1.70f; v.powerComp = 0.22f; v.outputTrim = 0.43f;
+                v.midScoopBaseDb = -0.5f + e2 * 2.5f; v.powerDrive = 1.70f; v.powerComp = 0.22f; v.outputTrim = 0.43f;
                 break;
-
             case Peavey5150:
-                v.preHpfHz = (sw1 ? 130.0f : 90.0f) + e1 * 22.0f;
-                v.preShelfHz = 1750.0f;
-                v.preShelfDb = 4.2f;
-                v.numStages = 3;
-                v.stage1Drive = 3.2f;
-                v.stage2Drive = 3.8f;
-                v.stage3Drive = sw2 ? 4.2f : 3.4f;
-                v.asym1 = 0.22f; v.asym2 = -0.24f; v.asym3 = 0.20f;
-                v.interHpf1Hz = 130.0f; v.interHpf2Hz = 170.0f;
+                v.preHpfHz = (sw1 ? 130.0f : 90.0f) + e1 * 22.0f; v.preShelfHz = 1750.0f; v.preShelfDb = 4.2f;
+                v.numStages = 3; v.stage1Drive = 3.2f; v.stage2Drive = 3.8f; v.stage3Drive = sw2 ? 4.2f : 3.4f;
+                v.asym1 = 0.22f; v.asym2 = -0.24f; v.asym3 = 0.20f; v.interHpf1Hz = 130.0f; v.interHpf2Hz = 170.0f;
                 v.bassHz = 105.0f; v.midHz = 740.0f; v.midQ = 1.0f; v.trebleHz = 3000.0f;
-                v.midScoopBaseDb = -1.0f;
-                v.powerDrive = 1.75f; v.powerComp = 0.25f + e2 * 0.12f; v.outputTrim = 0.42f;
+                v.midScoopBaseDb = -1.0f; v.powerDrive = 1.75f; v.powerComp = 0.25f + e2 * 0.12f; v.outputTrim = 0.42f;
                 break;
-
             case PRSArchon:
-                v.preHpfHz = (sw1 ? 145.0f : 105.0f) + e1 * 25.0f;
-                v.preShelfHz = 1900.0f;
-                v.preShelfDb = 4.0f;
-                v.numStages = 3;
-                v.stage1Drive = 2.9f;
-                v.stage2Drive = 3.5f;
-                v.stage3Drive = sw2 ? 3.9f : 3.1f;
-                v.asym1 = 0.15f; v.asym2 = -0.17f; v.asym3 = 0.16f;
-                v.interHpf1Hz = 140.0f; v.interHpf2Hz = 180.0f;
+                v.preHpfHz = (sw1 ? 145.0f : 105.0f) + e1 * 25.0f; v.preShelfHz = 1900.0f; v.preShelfDb = 4.0f;
+                v.numStages = 3; v.stage1Drive = 2.9f; v.stage2Drive = 3.5f; v.stage3Drive = sw2 ? 3.9f : 3.1f;
+                v.asym1 = 0.15f; v.asym2 = -0.17f; v.asym3 = 0.16f; v.interHpf1Hz = 140.0f; v.interHpf2Hz = 180.0f;
                 v.bassHz = 95.0f; v.midHz = 840.0f; v.midQ = 0.95f; v.trebleHz = 3100.0f;
-                v.midScoopBaseDb = 0.4f;
-                v.powerDrive = 1.65f; v.powerComp = 0.22f + e2 * 0.12f; v.outputTrim = 0.44f;
+                v.midScoopBaseDb = 0.4f; v.powerDrive = 1.65f; v.powerComp = 0.22f + e2 * 0.12f; v.outputTrim = 0.44f;
                 break;
-
             case AmpegSVT:
             default:
-                v.preHpfHz = 24.0f;
-                v.preShelfHz = 2600.0f;
-                v.preShelfDb = (sw1 ? 5.5f : 0.5f) + e1 * 2.0f;
-                v.numStages = 2;
-                v.stage1Drive = 1.65f;
-                v.stage2Drive = 1.95f;
-                v.asym1 = 0.10f; v.asym2 = -0.12f;
-                v.interHpf1Hz = 28.0f;
+                v.preHpfHz = 24.0f; v.preShelfHz = 2600.0f; v.preShelfDb = (sw1 ? 5.5f : 0.5f) + e1 * 2.0f;
+                v.numStages = 2; v.stage1Drive = 1.65f; v.stage2Drive = 1.95f;
+                v.asym1 = 0.10f; v.asym2 = -0.12f; v.interHpf1Hz = 28.0f;
                 v.bassHz = 55.0f; v.midHz = 450.0f; v.midQ = 0.9f; v.trebleHz = 2400.0f;
-                v.midScoopBaseDb = sw2 ? -4.5f : 0.0f;
-                v.powerDrive = 1.55f; v.powerComp = 0.32f + e2 * 0.15f; v.outputTrim = 0.65f;
+                v.midScoopBaseDb = sw2 ? -4.5f : 0.0f; v.powerDrive = 1.55f; v.powerComp = 0.32f + e2 * 0.15f; v.outputTrim = 0.65f;
                 break;
         }
         return v;

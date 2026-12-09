@@ -4,6 +4,7 @@
 RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     : AudioProcessorEditor(&p),
       processor(p),
+      preFxView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
       ampView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); })
 {
     setLookAndFeel(&lnf);
@@ -39,10 +40,8 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     setupRotary(outputSlider);
     inputLabel.setText("INPUT", juce::dontSendNotification);
     inputLabel.setJustificationType(juce::Justification::centred);
-    inputLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
     outputLabel.setText("OUTPUT", juce::dontSendNotification);
     outputLabel.setJustificationType(juce::Justification::centred);
-    outputLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
     addAndMakeVisible(inputLabel);
     addAndMakeVisible(outputLabel);
 
@@ -51,7 +50,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 
     osLabel.setText("OVERSAMPLING", juce::dontSendNotification);
     osLabel.setJustificationType(juce::Justification::centredRight);
-    osLabel.setFont(juce::FontOptions(10.5f, juce::Font::bold));
     osLabel.setColour(juce::Label::textColourId, juce::Colour(0xff94a3b8));
     addAndMakeVisible(osLabel);
 
@@ -60,6 +58,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(osCombo);
     osAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.apvts, ParamIDs::oversampleMode, osCombo);
 
+    addAndMakeVisible(preFxView);
     addAndMakeVisible(ampView);
 
     addAndMakeVisible(chooseFolderBtn);
@@ -132,7 +131,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     audioSettingsBtn.onClick = [this] { openAudioSettingsIfStandalone(); };
 
     helpDescriptionLabel.setJustificationType(juce::Justification::centredLeft);
-    helpDescriptionLabel.setFont(juce::FontOptions(15.5f, juce::Font::bold));
     helpDescriptionLabel.setColour(juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible(helpDescriptionLabel);
     setHoverDescription({});
@@ -164,7 +162,7 @@ void RioaudioEditor::installGlobalHoverHelp()
         helpBinders.push_back(std::move(b));
     };
 
-    addHelp(tabButtons[0], "1. PRE FX: Puerta de ruido y pedales previos (Compresor, TS, Precision Drive y Klon).");
+    addHelp(tabButtons[0], "1. PRE FX: Puerta de ruido y pedales previos (Dyna Comp, Classic TS, Precision Drive y Centaur).");
     addHelp(tabButtons[1], "2. AMPS: Selecciona y ajusta los 9 amplificadores con su estetica y controles dedicados.");
     addHelp(tabButtons[2], "3. CAB / IR: Carga respuestas a impulso duales (IR A e IR B) con nivel, paneo y fase.");
     addHelp(tabButtons[3], "4. EQ 9-BAND: Ecualizador grafico de 9 bandas con filtros pasa-altos y pasa-bajos.");
@@ -195,6 +193,7 @@ void RioaudioEditor::setActiveTab(int index)
     for (int i = 0; i < 5; ++i)
         tabButtons[i].setToggleState(i == activeTab, juce::dontSendNotification);
 
+    preFxView.setVisible(activeTab == 0);
     ampView.setVisible(activeTab == 1);
 
     const bool showIR = (activeTab == 2);
@@ -266,11 +265,11 @@ void RioaudioEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colour(0xff38bdf8).withAlpha(0.65f));
     g.fillRect(0, getHeight() - bottomH, getWidth(), 2);
 
-    if (activeTab != 1 && activeTab != 2)
+    if (activeTab > 2)
     {
         g.setColour(juce::Colour(0xffe2e8f0));
         g.setFont(juce::FontOptions(18.0f * scale, juce::Font::bold));
-        g.drawFittedText("Modulo en construccion - Siguiente fase: Pre FX, EQ 9-Band y Post FX",
+        g.drawFittedText("Modulo en construccion - Siguiente fase: EQ 9-Band y Post FX",
                          getLocalBounds().reduced(juce::roundToInt(40.0f * scale), juce::roundToInt(160.0f * scale)),
                          juce::Justification::centred, 1);
     }
@@ -308,16 +307,25 @@ void RioaudioEditor::resized()
         tabButtons[i].setBounds(startX + i * tabW + S(4.0f), S(10.0f), tabW - S(8.0f), S(30.0f));
     }
 
+    const float ioFont = juce::jlimit(9.5f, 17.0f, 11.5f * s);
+    inputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
+    outputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
+
     inputLabel.setBounds(S(24.0f), S(42.0f), S(76.0f), S(18.0f));
+    inputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(56.0f), S(16.0f));
     inputSlider.setBounds(S(24.0f), S(60.0f), S(76.0f), S(62.0f));
 
     outputLabel.setBounds(getWidth() - S(100.0f), S(42.0f), S(76.0f), S(18.0f));
+    outputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(56.0f), S(16.0f));
     outputSlider.setBounds(getWidth() - S(100.0f), S(60.0f), S(76.0f), S(62.0f));
 
+    osLabel.setFont(juce::FontOptions(juce::jlimit(9.0f, 15.0f, 10.5f * s), juce::Font::bold));
     osLabel.setBounds(getWidth() - S(235.0f), S(12.0f), S(90.0f), S(26.0f));
     osCombo.setBounds(getWidth() - S(140.0f), S(12.0f), S(115.0f), S(26.0f));
 
-    ampView.setBounds(0, topH + S(2.0f), getWidth(), getHeight() - topH - bottomH - S(4.0f));
+    auto centerArea = juce::Rectangle<int>(0, topH + S(2.0f), getWidth(), getHeight() - topH - bottomH - S(4.0f));
+    preFxView.setBounds(centerArea);
+    ampView.setBounds(centerArea);
 
     chooseFolderBtn.setBounds(S(60.0f), topH + S(18.0f), S(125.0f), S(30.0f));
     rescanBtn.setBounds(S(195.0f), topH + S(18.0f), S(95.0f), S(30.0f));
@@ -325,12 +333,16 @@ void RioaudioEditor::resized()
 
     irAOnBtn.setBounds(S(82.0f), S(214.0f), S(95.0f), S(28.0f));
     irACombo.setBounds(S(82.0f), S(254.0f), S(395.0f), S(32.0f));
+    irALevelSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(60.0f), S(17.0f));
+    irAPanSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(60.0f), S(17.0f));
     irALevelSlider.setBounds(S(110.0f), S(358.0f), S(90.0f), S(88.0f));
     irAPanSlider.setBounds(S(265.0f), S(358.0f), S(90.0f), S(88.0f));
     irAPhaseBtn.setBounds(S(225.0f), S(502.0f), S(105.0f), S(30.0f));
 
     irBOnBtn.setBounds(S(582.0f), S(214.0f), S(95.0f), S(28.0f));
     irBCombo.setBounds(S(582.0f), S(254.0f), S(395.0f), S(32.0f));
+    irBLevelSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(60.0f), S(17.0f));
+    irBPanSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(60.0f), S(17.0f));
     irBLevelSlider.setBounds(S(610.0f), S(358.0f), S(90.0f), S(88.0f));
     irBPanSlider.setBounds(S(765.0f), S(358.0f), S(90.0f), S(88.0f));
     irBPhaseBtn.setBounds(S(725.0f), S(502.0f), S(105.0f), S(30.0f));

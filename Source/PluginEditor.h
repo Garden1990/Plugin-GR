@@ -2,6 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "UI/CustomLookAndFeel.h"
+#include "UI/PreFxViewComponent.h"
 #include "UI/AmpViewComponent.h"
 
 class RioaudioEditor : public juce::AudioProcessorEditor
@@ -36,6 +37,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> osAtt;
 
+    PreFxViewComponent preFxView;
     AmpViewComponent ampView;
 
     // Vista 3: Cargador Doble de IRs

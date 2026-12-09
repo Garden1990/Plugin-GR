@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Parameters/ParameterLayout.h"
+#include "DSP/PreEffectsEngine.h"
 #include "DSP/DualIRLoader.h"
 #include "DSP/AmpEngine.h"
 
@@ -46,6 +47,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
 private:
+    PreEffectsEngine preFxEngine;
     AmpEngine ampEngine;
     DualIRLoader irLoader;
     juce::File irFolder;

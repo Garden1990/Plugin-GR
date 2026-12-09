@@ -35,12 +35,14 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     spec.maximumBlockSize = (juce::uint32)juce::jmax(64, samplesPerBlock);
     spec.numChannels = (juce::uint32)getTotalNumOutputChannels();
 
+    preFxEngine.prepare(spec);
     ampEngine.prepare(spec);
     irLoader.prepare(spec);
 }
 
 void RioaudioProcessor::releaseResources()
 {
+    preFxEngine.reset();
     ampEngine.reset();
     irLoader.reset();
 }
@@ -66,7 +68,36 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
 
-    // 2. Motor de los 9 Amplificadores + Oversampling (2x / 4x / 8x) + Controles extra
+    // 2. Pre FX (Noise Gate + Compressor + Classic TS + Precision Drive + Klon)
+    PreEffectsEngine::Params preParams;
+    preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
+    preParams.gateThreshDb  = apvts.getRawParameterValue(ParamIDs::gateThreshold)->load();
+    preParams.gateReleaseMs = apvts.getRawParameterValue(ParamIDs::gateRelease)->load();
+
+    preParams.compOn        = apvts.getRawParameterValue(ParamIDs::compEnabled)->load() > 0.5f;
+    preParams.compAmount    = apvts.getRawParameterValue(ParamIDs::compAmount)->load();
+    preParams.compLevel     = apvts.getRawParameterValue(ParamIDs::compLevel)->load();
+    preParams.compSnappy    = apvts.getRawParameterValue(ParamIDs::compSnappy)->load() > 0.5f;
+
+    preParams.tsOn          = apvts.getRawParameterValue(ParamIDs::tsEnabled)->load() > 0.5f;
+    preParams.tsDrive       = apvts.getRawParameterValue(ParamIDs::tsDrive)->load();
+    preParams.tsTone        = apvts.getRawParameterValue(ParamIDs::tsTone)->load();
+    preParams.tsLevel       = apvts.getRawParameterValue(ParamIDs::tsLevel)->load();
+
+    preParams.precOn        = apvts.getRawParameterValue(ParamIDs::precEnabled)->load() > 0.5f;
+    preParams.precDrive     = apvts.getRawParameterValue(ParamIDs::precDrive)->load();
+    preParams.precBright    = apvts.getRawParameterValue(ParamIDs::precBright)->load();
+    preParams.precVolume    = apvts.getRawParameterValue(ParamIDs::precVolume)->load();
+    preParams.precAttack    = (int)apvts.getRawParameterValue(ParamIDs::precAttack)->load();
+
+    preParams.klonOn        = apvts.getRawParameterValue(ParamIDs::klonEnabled)->load() > 0.5f;
+    preParams.klonGain      = apvts.getRawParameterValue(ParamIDs::klonGain)->load();
+    preParams.klonTreble    = apvts.getRawParameterValue(ParamIDs::klonTreble)->load();
+    preParams.klonOutput    = apvts.getRawParameterValue(ParamIDs::klonOutput)->load();
+
+    preFxEngine.process(buffer, preParams);
+
+    // 3. Motor de los 9 Amplificadores + Oversampling (2x / 4x / 8x)
     const int osChoice = (int)apvts.getRawParameterValue(ParamIDs::oversampleMode)->load();
     const int osOrder  = juce::jlimit(1, 3, osChoice + 1);
 
@@ -88,7 +119,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     ampEngine.process(buffer, ampParams);
 
-    // 3. Doble Cargador de IRs
+    // 4. Doble Cargador de IRs
     const bool onA   = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
     const float lvlA = apvts.getRawParameterValue(ParamIDs::irALevel)->load();
     const float panA = apvts.getRawParameterValue(ParamIDs::irAPan)->load();
@@ -101,7 +132,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     irLoader.process(buffer, onA, lvlA, panA, invA, onB, lvlB, panB, invB);
 
-    // 4. Output Gain
+    // 5. Output Gain
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
 }
