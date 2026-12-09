@@ -49,14 +49,12 @@ private:
     PillToggleButton gateToggle { juce::Colour(0xff38bdf8) };
     PillToggleButton doublerToggle { juce::Colour(0xffa855f7) };
 
-    juce::TextButton stereoModeBtn { "Stereo" };
-    juce::TextButton monoModeBtn   { "Mono" };
+    juce::TextButton inputModeBtn { "STEREO" };
 
     juce::TextButton prevPresetBtn   { "<-" };
     juce::TextButton nextPresetBtn   { "->" };
-    juce::TextButton deletePresetBtn { "DELETE" };
     juce::TextButton savePresetBtn   { "SAVE" };
-    juce::TextButton saveAsPresetBtn { "SAVE AS..." };
+    juce::TextButton presetMenuBtn   { "..." };
     juce::ComboBox presetCombo;
     juce::Array<juce::File> presetFiles;
 

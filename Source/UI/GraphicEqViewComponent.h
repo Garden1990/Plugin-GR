@@ -242,7 +242,10 @@ private:
     void updateHeaderReadouts()
     {
         const float hpf = (float)hpfSlider.getValue();
-        if (hpf <= 21.0f)
+        const bool hpfActive = (hpf > 21.0f);
+        hpfSlider.setColour(juce::Slider::rotarySliderFillColourId,
+                            hpfActive ? juce::Colour(0xffa855f7) : juce::Colour(0xff64748b));
+        if (!hpfActive)
             hpfHeaderLabel.setText("HPF: OFF", juce::dontSendNotification);
         else if (hpf >= 1000.0f)
             hpfHeaderLabel.setText("HPF: " + juce::String(hpf / 1000.0f, 1) + " kHz", juce::dontSendNotification);
@@ -250,7 +253,10 @@ private:
             hpfHeaderLabel.setText("HPF: " + juce::String(juce::roundToInt(hpf)) + " Hz", juce::dontSendNotification);
 
         const float lpf = (float)lpfSlider.getValue();
-        if (lpf >= 19900.0f)
+        const bool lpfActive = (lpf < 19900.0f);
+        lpfSlider.setColour(juce::Slider::rotarySliderFillColourId,
+                            lpfActive ? juce::Colour(0xffa855f7) : juce::Colour(0xff64748b));
+        if (!lpfActive)
             lpfHeaderLabel.setText("LPF: OFF", juce::dontSendNotification);
         else if (lpf >= 1000.0f)
             lpfHeaderLabel.setText("LPF: " + juce::String(lpf / 1000.0f, 1) + " kHz", juce::dontSendNotification);

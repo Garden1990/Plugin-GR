@@ -87,57 +87,51 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     doublerOnAtt     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.apvts, ParamIDs::doublerEnabled, doublerToggle);
     outputAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::outputGain, outputSlider);
 
-    // Input Mode (Stereo / Mono)
-    auto setupModeBtn = [this](juce::TextButton& b, bool isStereo)
+    // Input Mode compacto (toggle STEREO / MONO)
+    auto syncInputModeUI = [this](bool isStereo)
     {
-        b.setClickingTogglesState(false);
-        b.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff141926));
-        b.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff38bdf8));
-        b.setColour(juce::TextButton::textColourOffId, juce::Colour(0xff94a3b8));
-        b.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff0f172a));
-        b.onClick = [this, isStereo]
-        {
-            if (auto* p = processor.apvts.getParameter(ParamIDs::inputStereo))
-                p->setValueNotifyingHost(isStereo ? 1.0f : 0.0f);
-            stereoModeBtn.setToggleState(isStereo, juce::dontSendNotification);
-            monoModeBtn.setToggleState(!isStereo, juce::dontSendNotification);
-            repaint();
-        };
-        addAndMakeVisible(b);
+        inputModeBtn.setButtonText(isStereo ? "STEREO" : "MONO");
+        inputModeBtn.setToggleState(isStereo, juce::dontSendNotification);
     };
-    setupModeBtn(stereoModeBtn, true);
-    setupModeBtn(monoModeBtn, false);
+    inputModeBtn.setClickingTogglesState(false);
+    inputModeBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e293b));
+    inputModeBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
+    inputModeBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe2e8f0));
+    inputModeBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+    inputModeBtn.onClick = [this, syncInputModeUI]
     {
-        const bool st = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
-        stereoModeBtn.setToggleState(st, juce::dontSendNotification);
-        monoModeBtn.setToggleState(!st, juce::dontSendNotification);
-    }
+        const bool currentStereo = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
+        const bool nextStereo = !currentStereo;
+        if (auto* p = processor.apvts.getParameter(ParamIDs::inputStereo))
+            p->setValueNotifyingHost(nextStereo ? 1.0f : 0.0f);
+        syncInputModeUI(nextStereo);
+        repaint();
+    };
+    addAndMakeVisible(inputModeBtn);
+    syncInputModeUI(processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f);
 
-    // Barra central de Presets estilo Neural DSP (<- -> | DELETE SAVE SAVE AS... + Dropdown)
+    // Barra central de Presets en una sola fila limpia: [<-] [->] [Dropdown] [SAVE] [...]
     auto styleMiniActionBtn = [this](juce::TextButton& b, bool primary = false)
     {
-        b.setColour(juce::TextButton::buttonColourId, primary ? juce::Colour(0xff1e293b) : juce::Colours::transparentBlack);
-        b.setColour(juce::TextButton::textColourOffId, primary ? juce::Colours::white : juce::Colour(0xffcbd5e1));
+        b.setColour(juce::TextButton::buttonColourId, primary ? juce::Colour(0xff1e293b) : juce::Colour(0xff141926));
+        b.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe2e8f0));
         addAndMakeVisible(b);
     };
     styleMiniActionBtn(prevPresetBtn);
     styleMiniActionBtn(nextPresetBtn);
-    styleMiniActionBtn(deletePresetBtn);
-    styleMiniActionBtn(savePresetBtn);
-    styleMiniActionBtn(saveAsPresetBtn, true);
+    styleMiniActionBtn(savePresetBtn, true);
+    styleMiniActionBtn(presetMenuBtn);
 
     presetCombo.setScrollWheelEnabled(true);
     addAndMakeVisible(presetCombo);
 
-    presetCombo.onChange = [this]
+    presetCombo.onChange = [this, syncInputModeUI]
     {
         int id = presetCombo.getSelectedId();
         if (id >= 2 && (id - 2) < presetFiles.size())
         {
             processor.loadPresetFromFile(presetFiles.getReference(id - 2));
-            const bool st = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
-            stereoModeBtn.setToggleState(st, juce::dontSendNotification);
-            monoModeBtn.setToggleState(!st, juce::dontSendNotification);
+            syncInputModeUI(processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f);
             refreshCabIRView();
         }
     };
@@ -160,9 +154,21 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
         presetCombo.setSelectedItemIndex(next, juce::sendNotificationSync);
     };
 
-    deletePresetBtn.onClick = [this] { deleteCurrentPreset(); };
-    savePresetBtn.onClick   = [this] { overwriteCurrentPreset(); };
-    saveAsPresetBtn.onClick = [this] { savePresetDialog(); };
+    savePresetBtn.onClick = [this] { overwriteCurrentPreset(); };
+    presetMenuBtn.onClick = [this]
+    {
+        juce::PopupMenu menu;
+        menu.addItem(1, "Guardar como (.rio)...");
+        menu.addItem(2, "Eliminar preset actual", presetCombo.getSelectedId() >= 2);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&presetMenuBtn),
+            [this](int result)
+            {
+                if (result == 1)
+                    savePresetDialog();
+                else if (result == 2)
+                    deleteCurrentPreset();
+            });
+    };
     refreshPresetsCombo();
 
     // Modulos centrales
@@ -253,10 +259,10 @@ void RioaudioEditor::timerCallback()
     }
 
     const bool st = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
-    if (stereoModeBtn.getToggleState() != st)
+    if (inputModeBtn.getToggleState() != st)
     {
-        stereoModeBtn.setToggleState(st, juce::dontSendNotification);
-        monoModeBtn.setToggleState(!st, juce::dontSendNotification);
+        inputModeBtn.setToggleState(st, juce::dontSendNotification);
+        inputModeBtn.setButtonText(st ? "STEREO" : "MONO");
     }
 }
 
@@ -286,13 +292,11 @@ void RioaudioEditor::installGlobalHoverHelp()
     addHelp(inputSlider,         "INPUT: Ajusta la ganancia de entrada antes de entrar al procesamiento de Rioaudio.");
     addHelp(gateThreshSlider,    "GATE THRESH: Umbral en dB de la puerta de ruido inteligente global.");
     addHelp(gateToggle,          "GATE ON/OFF: Activa o desactiva rapidamente la puerta de ruido desde la barra superior.");
-    addHelp(stereoModeBtn,       "INPUT MODE STEREO: Procesa ambos canales L/R de entrada de forma independiente.");
-    addHelp(monoModeBtn,         "INPUT MODE MONO: Toma el canal 1 de entrada y lo duplica a ambos canales (ideal para guitarra).");
+    addHelp(inputModeBtn,        "INPUT MODE: Alterna entre STEREO (canales L/R independientes) y MONO (canal 1 duplicado a ambos lados).");
     addHelp(prevPresetBtn,       "Preset anterior: Carga el preset anterior de la lista.");
     addHelp(nextPresetBtn,       "Preset siguiente: Carga el siguiente preset de la lista.");
-    addHelp(deletePresetBtn,     "DELETE: Elimina el archivo de preset seleccionado actualmente.");
     addHelp(savePresetBtn,       "SAVE: Sobrescribe el preset actual con los cambios realizados.");
-    addHelp(saveAsPresetBtn,     "SAVE AS...: Guarda el sonido actual como un nuevo preset .rio.");
+    addHelp(presetMenuBtn,       "Mas opciones de preset: Guardar como (.rio) o eliminar el preset actual.");
     addHelp(presetCombo,         "Presets: Selecciona tus sonidos guardados en Documentos/Rioaudio_Presets.");
     addHelp(doublerToggle,       "DOUBLER ON/OFF: Activa el duplicador estereo para ensanchar guitarras ritmicas.");
     addHelp(doublerSpreadSlider, "DOUBLER SPREAD: Ajusta el micro-retardo estereo (1 a 25 ms) entre canal izquierdo y derecho.");
@@ -543,26 +547,30 @@ void RioaudioEditor::resized()
     gateThreshSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
     gateThreshSlider.setBounds(S(134.0f), yKnob, S(86.0f), knobH);
 
-    // 3. INPUT MODE: Stereo / Mono (x: 242 .. 344)
+    // 3. INPUT MODE compacto (x: 242 .. 344)
     inputModeHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     inputModeHeaderLabel.setBounds(S(242.0f), yHdr, S(100.0f), S(15.0f));
-    stereoModeBtn.setBounds(S(254.0f), row1H + S(27.0f), S(76.0f), S(21.0f));
-    monoModeBtn.setBounds(S(254.0f),   row1H + S(52.0f), S(76.0f), S(21.0f));
+    inputModeBtn.setBounds(S(250.0f), row1H + S(33.0f), S(84.0f), S(28.0f));
 
-    // 4. PRESET BAR CENTRAL (x: 362 .. width - 250)
+    // 4. PRESET BAR CENTRAL en una sola fila (x: 362 .. width - 250)
     const int presetLeft = S(362.0f);
     const int presetRight = getWidth() - S(250.0f);
     const int presetW = presetRight - presetLeft;
+    const int barY = row1H + S(31.0f);
+    const int barH = S(32.0f);
+    const int navW = S(30.0f);
+    const int saveW = S(58.0f);
+    const int menuW = S(30.0f);
+    const int gap = S(5.0f);
 
-    prevPresetBtn.setBounds(presetLeft, yHdr - S(1.0f), S(28.0f), S(19.0f));
-    nextPresetBtn.setBounds(presetLeft + S(31.0f), yHdr - S(1.0f), S(28.0f), S(19.0f));
+    prevPresetBtn.setBounds(presetLeft, barY, navW, barH);
+    nextPresetBtn.setBounds(presetLeft + navW + gap, barY, navW, barH);
+    presetMenuBtn.setBounds(presetRight - menuW, barY, menuW, barH);
+    savePresetBtn.setBounds(presetRight - menuW - gap - saveW, barY, saveW, barH);
 
-    const int actBtnW = S(66.0f);
-    saveAsPresetBtn.setBounds(presetRight - S(78.0f), yHdr - S(1.0f), S(78.0f), S(19.0f));
-    savePresetBtn.setBounds(presetRight - S(78.0f) - S(4.0f) - actBtnW, yHdr - S(1.0f), actBtnW, S(19.0f));
-    deletePresetBtn.setBounds(presetRight - S(78.0f) - S(8.0f) - actBtnW * 2, yHdr - S(1.0f), actBtnW, S(19.0f));
-
-    presetCombo.setBounds(presetLeft, row1H + S(29.0f), presetW, S(34.0f));
+    const int comboX = presetLeft + (navW + gap) * 2;
+    const int comboW = juce::jmax(S(120.0f), (presetRight - menuW - gap - saveW - gap) - comboX);
+    presetCombo.setBounds(comboX, barY, comboW, barH);
 
     // 5. DOUBLER + Pill Switch (x: width - 232 .. width - 122)
     const int dblX = getWidth() - S(232.0f);
