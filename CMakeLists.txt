@@ -35,18 +35,12 @@ target_sources(Rioaudio
         Source/UI/AmpViewComponent.h
 )
 
-target_include_directories(Rioaudio
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/ASIOSDK/common
-)
-
 target_compile_definitions(Rioaudio
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_CLOUD_STORAGE=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
-        JUCE_ASIO=1
 )
 
 target_link_libraries(Rioaudio
@@ -57,4 +51,5 @@ target_link_libraries(Rioaudio
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
+)
 )
