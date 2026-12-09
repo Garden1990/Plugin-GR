@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Rioaudio VERSION 0.4.0)
+project(Rioaudio VERSION 0.4.2)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ target_sources(Rioaudio
         Source/UI/CustomLookAndFeel.h
         Source/UI/PreFxViewComponent.h
         Source/UI/AmpViewComponent.h
+        Source/UI/CabIRViewComponent.h
 )
 
 target_compile_definitions(Rioaudio

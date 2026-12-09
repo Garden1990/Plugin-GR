@@ -4,6 +4,7 @@
 #include "UI/CustomLookAndFeel.h"
 #include "UI/PreFxViewComponent.h"
 #include "UI/AmpViewComponent.h"
+#include "UI/CabIRViewComponent.h"
 
 class RioaudioEditor : public juce::AudioProcessorEditor
 {
@@ -16,7 +17,7 @@ public:
 
 private:
     void setActiveTab(int index);
-    void refreshIRDropdowns();
+    void refreshCabIRView();
     void openAudioSettingsIfStandalone();
     void installGlobalHoverHelp();
     void setHoverDescription(const juce::String& text);
@@ -39,24 +40,8 @@ private:
 
     PreFxViewComponent preFxView;
     AmpViewComponent ampView;
+    CabIRViewComponent cabIrView;
 
-    // Vista 3: Cargador Doble de IRs
-    juce::TextButton chooseFolderBtn { "Carpeta IRs..." };
-    juce::TextButton rescanBtn       { "Actualizar" };
-    juce::Label folderPathLabel;
-
-    juce::ToggleButton irAOnBtn { "IR A" };
-    juce::ComboBox irACombo;
-    juce::Slider irALevelSlider, irAPanSlider;
-    juce::ToggleButton irAPhaseBtn { "Fase Ø" };
-
-    juce::ToggleButton irBOnBtn { "IR B" };
-    juce::ComboBox irBCombo;
-    juce::Slider irBLevelSlider, irBPanSlider;
-    juce::ToggleButton irBPhaseBtn { "Fase Ø" };
-
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> irAOnAtt, irAPhaseAtt, irBOnAtt, irBPhaseAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> irALevelAtt, irAPanAtt, irBLevelAtt, irBPanAtt;
     std::unique_ptr<juce::FileChooser> folderChooser;
 
     juce::TextButton audioSettingsBtn { "Audio Settings" };

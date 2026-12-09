@@ -22,7 +22,7 @@ public:
     struct Params
     {
         bool bypass = false;
-        int oversampleOrder = 1; // 1 -> 2x, 2 -> 4x, 3 -> 8x
+        int oversampleOrder = 1;
         int model = FriedmanBE100;
         float gain = 5.0f;
         float bass = 5.0f;

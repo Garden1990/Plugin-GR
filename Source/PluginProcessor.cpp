@@ -64,11 +64,9 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // 1. Input Gain
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
 
-    // 2. Pre FX (Noise Gate + Compressor + Classic TS + Precision Drive + Klon)
     PreEffectsEngine::Params preParams;
     preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
     preParams.gateThreshDb  = apvts.getRawParameterValue(ParamIDs::gateThreshold)->load();
@@ -97,7 +95,6 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     preFxEngine.process(buffer, preParams);
 
-    // 3. Motor de los 9 Amplificadores + Oversampling (2x / 4x / 8x)
     const int osChoice = (int)apvts.getRawParameterValue(ParamIDs::oversampleMode)->load();
     const int osOrder  = juce::jlimit(1, 3, osChoice + 1);
 
@@ -119,20 +116,28 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     ampEngine.process(buffer, ampParams);
 
-    // 4. Doble Cargador de IRs
-    const bool onA   = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
-    const float lvlA = apvts.getRawParameterValue(ParamIDs::irALevel)->load();
-    const float panA = apvts.getRawParameterValue(ParamIDs::irAPan)->load();
-    const bool invA  = apvts.getRawParameterValue(ParamIDs::irAPhase)->load() > 0.5f;
+    DualIRLoader::SlotParams irParamsA;
+    irParamsA.enabled     = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
+    irParamsA.solo        = apvts.getRawParameterValue(ParamIDs::irASolo)->load() > 0.5f;
+    irParamsA.gainDb      = apvts.getRawParameterValue(ParamIDs::irALevel)->load();
+    irParamsA.pan         = apvts.getRawParameterValue(ParamIDs::irAPan)->load();
+    irParamsA.hpfHz       = apvts.getRawParameterValue(ParamIDs::irAHpf)->load();
+    irParamsA.lpfHz       = apvts.getRawParameterValue(ParamIDs::irALpf)->load();
+    irParamsA.alignMs     = apvts.getRawParameterValue(ParamIDs::irAAlignMs)->load();
+    irParamsA.invertPhase = apvts.getRawParameterValue(ParamIDs::irAPhase)->load() > 0.5f;
 
-    const bool onB   = apvts.getRawParameterValue(ParamIDs::irBEnabled)->load() > 0.5f;
-    const float lvlB = apvts.getRawParameterValue(ParamIDs::irBLevel)->load();
-    const float panB = apvts.getRawParameterValue(ParamIDs::irBPan)->load();
-    const bool invB  = apvts.getRawParameterValue(ParamIDs::irBPhase)->load() > 0.5f;
+    DualIRLoader::SlotParams irParamsB;
+    irParamsB.enabled     = apvts.getRawParameterValue(ParamIDs::irBEnabled)->load() > 0.5f;
+    irParamsB.solo        = apvts.getRawParameterValue(ParamIDs::irBSolo)->load() > 0.5f;
+    irParamsB.gainDb      = apvts.getRawParameterValue(ParamIDs::irBLevel)->load();
+    irParamsB.pan         = apvts.getRawParameterValue(ParamIDs::irBPan)->load();
+    irParamsB.hpfHz       = apvts.getRawParameterValue(ParamIDs::irBHpf)->load();
+    irParamsB.lpfHz       = apvts.getRawParameterValue(ParamIDs::irBLpf)->load();
+    irParamsB.alignMs     = apvts.getRawParameterValue(ParamIDs::irBAlignMs)->load();
+    irParamsB.invertPhase = apvts.getRawParameterValue(ParamIDs::irBPhase)->load() > 0.5f;
 
-    irLoader.process(buffer, onA, lvlA, panA, invA, onB, lvlB, panB, invB);
+    irLoader.process(buffer, irParamsA, irParamsB);
 
-    // 5. Output Gain
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
 }

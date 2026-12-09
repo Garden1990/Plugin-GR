@@ -9,19 +9,40 @@ public:
 
     SuiteLookAndFeel()
     {
-        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff101216));
+        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff6d5dfc));
         setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
         setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff272b33));
         setColour(juce::Slider::thumbColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxTextColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff1c1f26));
+        setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff141824).withAlpha(0.92f));
         setColour(juce::ComboBox::textColourId, juce::Colours::white);
-        setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff3b4252));
-        setColour(juce::TextButton::buttonColourId, juce::Colour(0xff20242d));
-        setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff2563eb));
-        setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe2e8f0));
+        setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff93c5fd).withAlpha(0.55f));
+        setColour(juce::TextButton::buttonColourId, juce::Colour(0xff171c2b).withAlpha(0.92f));
+        setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
+        setColour(juce::TextButton::textColourOffId, juce::Colour(0xfff1f5f9));
         setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+    }
+
+    static void drawPluginBackground(juce::Graphics& g, juce::Rectangle<int> bounds)
+    {
+        auto b = bounds.toFloat();
+        // Degradado suave de lila (arriba) a azul cielo (abajo)
+        juce::Colour topLilac(0xff6f4ef2);
+        juce::Colour midVioletBlue(0xff5b7cf7);
+        juce::Colour botSkyBlue(0xff38bdf8);
+
+        juce::ColourGradient grad(topLilac, b.getCentreX(), b.getY(),
+                                  botSkyBlue, b.getCentreX(), b.getBottom(), false);
+        grad.addColour(0.48, midVioletBlue);
+        g.setGradientFill(grad);
+        g.fillRect(b);
+
+        // Brillo superior sutil y profundidad lateral para dar aire de estudio moderno
+        juce::ColourGradient topGlow(juce::Colours::white.withAlpha(0.14f), b.getCentreX(), b.getY(),
+                                     juce::Colours::transparentBlack, b.getCentreX(), b.getY() + b.getHeight() * 0.35f, false);
+        g.setGradientFill(topGlow);
+        g.fillRect(b);
     }
 
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -39,18 +60,15 @@ public:
 
         const float strokeW = juce::jmax(1.8f, radius * 0.085f);
 
-        // Sombra proyectada realista sobre el chasis
         g.setColour(juce::Colours::black.withAlpha(0.55f));
         g.fillEllipse(cx - radius + radius * 0.08f, cy - radius + radius * 0.16f, radius * 2.0f, radius * 2.0f);
 
-        // Pista externa oscura
         juce::Path trackArc;
         trackArc.addCentredArc(cx, cy, radius + strokeW * 0.9f, radius + strokeW * 0.9f, 0.0f,
                              rotaryStartAngle, rotaryEndAngle, true);
         g.setColour(juce::Colours::black.withAlpha(0.35f));
         g.strokePath(trackArc, juce::PathStrokeType(strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Arco luminoso de valor
         auto accent = slider.findColour(juce::Slider::rotarySliderFillColourId);
         juce::Path valueArc;
         valueArc.addCentredArc(cx, cy, radius + strokeW * 0.9f, radius + strokeW * 0.9f, 0.0f,
@@ -58,7 +76,6 @@ public:
         g.setColour(accent);
         g.strokePath(valueArc, juce::PathStrokeType(strokeW * 1.15f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Cuerpo de perilla hardware (color personalizable por pedal/ampli via thumbColourId o oscuro por defecto)
         auto knobCol = slider.findColour(juce::Slider::thumbColourId);
         bool isLightKnob = (knobCol.getBrightness() > 0.72f && knobCol != juce::Colours::white);
 
@@ -71,7 +88,6 @@ public:
         g.setGradientFill(bodyGrad);
         g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
 
-        // Muescas estriadas sutiles alrededor de la perilla
         g.setColour(isLightKnob ? juce::Colours::black.withAlpha(0.18f) : juce::Colours::black.withAlpha(0.45f));
         for (int k = 0; k < 16; ++k)
         {
@@ -83,17 +99,14 @@ public:
             g.drawLine(x1, y1, x2, y2, juce::jmax(1.0f, radius * 0.04f));
         }
 
-        // Bisel superior metalico
         g.setColour(juce::Colours::white.withAlpha(isLightKnob ? 0.35f : 0.22f));
         g.drawEllipse(cx - radius + 1.0f, cy - radius + 1.0f, (radius - 1.0f) * 2.0f, (radius - 1.0f) * 2.0f, 1.1f);
 
-        // Tapeta central metalica
         const float capR = radius * 0.62f;
         juce::ColourGradient capGrad(topCol.brighter(0.12f), cx, cy - capR, botCol.brighter(0.08f), cx, cy + capR, false);
         g.setGradientFill(capGrad);
         g.fillEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
 
-        // Indicador blanco/oscuro de posicion
         juce::Path p;
         auto pointerLength = radius * 0.66f;
         auto pointerThickness = juce::jmax(2.0f, radius * 0.11f);
@@ -119,7 +132,6 @@ public:
 
     static void drawHardwareLed(juce::Graphics& g, float cx, float cy, float r, bool isOn, juce::Colour onColor)
     {
-        // Bisel cromado del LED
         g.setColour(juce::Colour(0xff94a3b8));
         g.fillEllipse(cx - r * 1.35f, cy - r * 1.35f, r * 2.7f, r * 2.7f);
         g.setColour(juce::Colour(0xff1e293b));
@@ -127,16 +139,16 @@ public:
 
         if (isOn)
         {
-            g.setColour(onColor.withAlpha(0.32f));
-            g.fillEllipse(cx - r * 2.1f, cy - r * 2.1f, r * 4.2f, r * 4.2f);
+            g.setColour(onColor.withAlpha(0.35f));
+            g.fillEllipse(cx - r * 2.2f, cy - r * 2.2f, r * 4.4f, r * 4.4f);
             g.setColour(onColor);
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.75f));
+            g.setColour(juce::Colours::white.withAlpha(0.8f));
             g.fillEllipse(cx - r * 0.45f, cy - r * 0.55f, r * 0.55f, r * 0.45f);
         }
         else
         {
-            g.setColour(onColor.darker(2.4f).withAlpha(0.7f));
+            g.setColour(onColor.darker(2.4f).withAlpha(0.75f));
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
         }
     }

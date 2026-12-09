@@ -53,13 +53,21 @@ namespace ParamIDs
 
     // Cargador Doble de IRs
     inline const juce::String irAEnabled     { "irAEnabled" };
+    inline const juce::String irASolo        { "irASolo" };
     inline const juce::String irALevel       { "irALevel" };
     inline const juce::String irAPan         { "irAPan" };
+    inline const juce::String irAHpf         { "irAHpf" };
+    inline const juce::String irALpf         { "irALpf" };
+    inline const juce::String irAAlignMs     { "irAAlignMs" };
     inline const juce::String irAPhase       { "irAPhase" };
 
     inline const juce::String irBEnabled     { "irBEnabled" };
+    inline const juce::String irBSolo        { "irBSolo" };
     inline const juce::String irBLevel       { "irBLevel" };
     inline const juce::String irBPan         { "irBPan" };
+    inline const juce::String irBHpf         { "irBHpf" };
+    inline const juce::String irBLpf         { "irBLpf" };
+    inline const juce::String irBAlignMs     { "irBAlignMs" };
     inline const juce::String irBPhase       { "irBPhase" };
 
     // EQ Gráfico (HP, LP y 9 Bandas)

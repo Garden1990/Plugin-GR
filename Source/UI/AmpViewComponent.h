@@ -124,7 +124,6 @@ public:
     void paint(juce::Graphics& g) override
     {
         const float w = (float)getWidth();
-        const float h = (float)getHeight();
         const float s = w / 1060.0f;
 
         const int model = juce::jlimit(0, 8, (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load());
@@ -133,28 +132,21 @@ public:
 
         auto headBounds = getHeadRect();
 
-        // Sombra profunda del cabezal sobre el estudio
         g.setColour(juce::Colours::black.withAlpha(0.65f));
         g.fillRoundedRectangle(headBounds.translated(0.0f, 6.0f * s), 14.0f * s);
 
-        // Chasis exterior (Tolex o Metal cepillado)
         drawTolexOrMetal(g, headBounds, t, model, s);
-
-        // Cantoneras protectoras metalicas en las 4 esquinas del cabezal
         drawCornerProtectors(g, headBounds, t, s);
 
-        // Ribete (Piping)
         g.setColour(t.pipingColor.withAlpha(0.85f));
         g.drawRoundedRectangle(headBounds.reduced(2.0f * s), 14.0f * s, 2.2f * s);
 
-        // Rejilla frontal superior
         const float insetX = 20.0f * s;
         const float insetY = 14.0f * s;
         const float grillH = headBounds.getHeight() * 0.36f;
         auto grillArea = headBounds.reduced(insetX, insetY).removeFromTop(grillH);
         drawGrille(g, grillArea, t, model, s);
 
-        // Emblema / Logo metalico con relieve sobre la rejilla
         auto badge = grillArea.withSizeKeepingCentre(320.0f * s, 44.0f * s);
         g.setColour(juce::Colours::black.withAlpha(0.6f));
         g.fillRoundedRectangle(badge.translated(0.0f, 3.0f * s), 7.0f * s);
@@ -166,7 +158,6 @@ public:
         g.setColour(t.pipingColor);
         g.drawRoundedRectangle(badge, 7.0f * s, 1.6f * s);
 
-        // Remaches del emblema
         SuiteLookAndFeel::drawScrew(g, badge.getX() + 10.0f * s, badge.getCentreY(), 2.6f * s);
         SuiteLookAndFeel::drawScrew(g, badge.getRight() - 10.0f * s, badge.getCentreY(), 2.6f * s);
 
@@ -174,11 +165,9 @@ public:
         g.setFont(juce::FontOptions(juce::jlimit(13.0f, 26.0f, 18.5f * s), juce::Font::bold));
         g.drawText(t.displayTitle, badge.toNearestInt(), juce::Justification::centred);
 
-        // Panel frontal (Faceplate) inferior
         auto panelArea = headBounds.reduced(insetX, insetY).withTrimmedTop(grillH + 10.0f * s);
         drawFaceplate(g, panelArea, t, model, s);
 
-        // Tornillos de fijacion del faceplate
         const float scrOff = 9.0f * s;
         const float scrR = 3.2f * s;
         SuiteLookAndFeel::drawScrew(g, panelArea.getX() + scrOff,     panelArea.getY() + scrOff,     scrR);
@@ -186,7 +175,6 @@ public:
         SuiteLookAndFeel::drawScrew(g, panelArea.getX() + scrOff,     panelArea.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, panelArea.getRight() - scrOff, panelArea.getBottom() - scrOff, scrR);
 
-        // Jewel Light / Piloto de encendido realista
         const float ledCx = panelArea.getRight() - 34.0f * s;
         const float ledCy = panelArea.getY() + 24.0f * s;
         SuiteLookAndFeel::drawHardwareLed(g, ledCx, ledCy, 6.5f * s, !bypassed, t.ledColor);
@@ -206,9 +194,9 @@ public:
         nextAmpBtn.setBounds(topBar.removeFromLeft(S(36.0f)));
 
         topBar.removeFromRight(S(8.0f));
-        flatResetBtn.setBounds(topBar.removeFromRight(S(145.0f)));
+        flatResetBtn.setBounds(topBar.removeFromRight(S(155.0f)));
         topBar.removeFromRight(S(8.0f));
-        bypassBtn.setBounds(topBar.removeFromRight(S(130.0f)));
+        bypassBtn.setBounds(topBar.removeFromRight(S(135.0f)));
 
         auto headBounds = getHeadRect().toNearestInt();
         const int insetX = S(20.0f);
@@ -216,13 +204,11 @@ public:
         const int grillH = juce::roundToInt(headBounds.getHeight() * 0.36f);
         auto panelArea = headBounds.reduced(insetX, insetY).withTrimmedTop(grillH + S(10.0f));
 
-        // Fila superior del faceplate: Switches
         auto swRow = panelArea.reduced(S(26.0f), S(10.0f)).removeFromTop(S(28.0f));
         switch1Btn.setBounds(swRow.removeFromLeft(S(130.0f)));
         swRow.removeFromLeft(S(12.0f));
         switch2Btn.setBounds(swRow.removeFromLeft(S(130.0f)));
 
-        // Zona de los 9 controles centrada verticalmente dentro del panel inferior
         auto controlsZone = panelArea.reduced(S(16.0f), S(10.0f)).withTrimmedTop(S(38.0f));
         const int totalCtrlH = juce::jmin(controlsZone.getHeight(), S(128.0f));
         auto centeredRow = controlsZone.withSizeKeepingCentre(controlsZone.getWidth(), totalCtrlH);
@@ -291,7 +277,7 @@ private:
     {
         switch (model)
         {
-            case 0: // Fender Twin
+            case 0:
                 return { "TWIN REVERB '65", juce::Colour(0xff14161a), juce::Colour(0xff2b303a), juce::Colour(0xffcbd5e1),
                          juce::Colour(0xff111317), juce::Colour(0xffe2e8f0), juce::Colours::white,
                          juce::Colour(0xff38bdf8), juce::Colour(0xff1e222a), juce::Colour(0xff3b82f6),
@@ -301,7 +287,7 @@ private:
                          "Ajusta el brillo de la etapa de potencia.",
                          "Ajuste fino de aire y ataque agudo del previo.",
                          "Ajuste de respuesta dinamica y techo limpio del cabezal." };
-            case 1: // Vox AC30
+            case 1:
                 return { "AC30 TOP BOOST", juce::Colour(0xff241712), juce::Colour(0xff3c2419), juce::Colour(0xffeab308),
                          juce::Colour(0xff6b1d26), juce::Colour(0xffe2b955), juce::Colour(0xfffef3c7),
                          juce::Colour(0xfffbbf24), juce::Colour(0xfff5ebd6), juce::Colour(0xffef4444),
@@ -311,7 +297,7 @@ private:
                          "Recorta agudos extremos de forma suave y musical en la salida.",
                          "Realce de campanilleo caracteristico en medios-agudos.",
                          "Regula la compresion elastica de la etapa de potencia." };
-            case 2: // Mesa Lone Star
+            case 2:
                 return { "LONE STAR BOUTIQUE", juce::Colour(0xff292118), juce::Colour(0xff423424), juce::Colour(0xffd6b98c),
                          juce::Colour(0xff1d1914), juce::Colour(0xffe6cca3), juce::Colour(0xfffaf3e8),
                          juce::Colour(0xffeab308), juce::Colour(0xff26211b), juce::Colour(0xff22c55e),
@@ -321,7 +307,7 @@ private:
                          "Define el filo y la presencia final de potencia.",
                          "Aporta calidez en graves medios sin perder definicion.",
                          "Controla la compresion y el sustain en notas largas." };
-            case 3: // Friedman BE-100
+            case 3:
                 return { "BE-100 BRITISH", juce::Colour(0xff121316), juce::Colour(0xff202227), juce::Colour(0xff717a8a),
                          juce::Colour(0xff181715), juce::Colour(0xffd4af37), juce::Colour(0xfffef08a),
                          juce::Colour(0xfff59e0b), juce::Colour(0xff1c1d21), juce::Colour(0xffef4444),
@@ -331,7 +317,7 @@ private:
                          "Ajusta el brillo de presencia de la etapa de potencia.",
                          "Engrosa la senal de entrada para mayor peso.",
                          "Controla el golpe grave de la etapa de potencia." };
-            case 4: // Soldano SLO-100
+            case 4:
                 return { "SLO-100 LEAD", juce::Colour(0xff22262e), juce::Colour(0xff2f343f), juce::Colour(0xffcbd5e1),
                          juce::Colour(0xff191c22), juce::Colour(0xffe2e8f0), juce::Colours::white,
                          juce::Colour(0xff60a5fa), juce::Colour(0xffe2e8f0), juce::Colour(0xffa855f7),
@@ -341,7 +327,7 @@ private:
                          "Afila o suaviza el rango alto en la etapa de potencia.",
                          "Suaviza el grano para un tono solista fluido y cantarin.",
                          "Refuerza el impacto transitorio en ataques de pua." };
-            case 5: // Diezel VH4
+            case 5:
                 return { "VH4 GERMAN", juce::Colour(0xff15181e), juce::Colour(0xff20252e), juce::Colour(0xff64748b),
                          juce::Colour(0xff9aa5b4), juce::Colour(0xffe2e8f0), juce::Colour(0xff0b1120),
                          juce::Colour(0xff2563eb), juce::Colour(0xff1e232b), juce::Colour(0xff38bdf8),
@@ -351,7 +337,7 @@ private:
                          "Ajusta la claridad y definicion de agudos de potencia.",
                          "Enfoca los medios para destacar en la mezcla.",
                          "Ajusta la profundidad y firmeza de los graves." };
-            case 6: // Peavey 5150
+            case 6:
                 return { "5150 HIGH GAIN", juce::Colour(0xff101114), juce::Colour(0xff1a1c21), juce::Colour(0xff64748b),
                          juce::Colour(0xff15161a), juce::Colour(0xffef4444), juce::Colours::white,
                          juce::Colour(0xffef4444), juce::Colour(0xff1c1e24), juce::Colour(0xffef4444),
@@ -361,7 +347,7 @@ private:
                          "Controla el brillo metalico y la presencia de potencia.",
                          "Aumenta la mordida en medios-agudos.",
                          "Ajusta el grano y la agresividad general de la distorsion." };
-            case 7: // PRS Archon
+            case 7:
                 return { "ARCHON MODERN", juce::Colour(0xff101319), juce::Colour(0xff19202b), juce::Colour(0xff475569),
                          juce::Colour(0xff141924), juce::Colour(0xff60a5fa), juce::Colour(0xffe0f2fe),
                          juce::Colour(0xff38bdf8), juce::Colour(0xff1c222e), juce::Colour(0xff38bdf8),
@@ -371,7 +357,7 @@ private:
                          "Ajusta el brillo final de la etapa de potencia.",
                          "Mantiene cada cuerda clara incluso con mucha ganancia.",
                          "Controla el apriete de subgraves en afinaciones bajas." };
-            case 8: // Ampeg SVT
+            case 8:
             default:
                 return { "SVT CLASSIC BASS", juce::Colour(0xff141619), juce::Colour(0xff23272e), juce::Colour(0xff94a3b8),
                          juce::Colour(0xffcbd5e1), juce::Colour(0xff94a3b8), juce::Colour(0xff0f172a),
@@ -442,7 +428,7 @@ private:
         g.reduceClipRegion(clip);
 
         g.setColour(t.grillPattern.withAlpha(0.36f));
-        if (model == 1) // Rombos dorados Vox AC30
+        if (model == 1)
         {
             const float step = 18.0f * s;
             for (float x = area.getX() - area.getHeight(); x < area.getRight() + area.getHeight(); x += step)
@@ -451,7 +437,7 @@ private:
                 g.drawLine(x + area.getHeight(), area.getY(), x, area.getBottom(), 1.3f * s);
             }
         }
-        else if (model == 4 || model == 6) // Rejilla metalica ventilada Soldano / 5150
+        else if (model == 4 || model == 6)
         {
             for (float y = area.getY() + 6.0f * s; y < area.getBottom(); y += 9.0f * s)
             {
@@ -486,7 +472,7 @@ private:
         g.setColour(t.faceplateBg);
         g.fillRoundedRectangle(area, 8.0f * s);
 
-        if (model == 5 || model == 8) // Metal cepillado claro (VH4 / SVT)
+        if (model == 5 || model == 8)
         {
             juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.26f), area.getX(), area.getY(),
                                        juce::Colours::black.withAlpha(0.12f), area.getX(), area.getBottom(), false);
@@ -494,7 +480,6 @@ private:
             g.fillRoundedRectangle(area, 8.0f * s);
         }
 
-        // Linea decorativa fina tipo serigrafia de panel
         g.setColour(t.pipingColor.withAlpha(0.35f));
         g.drawHorizontalLine(juce::roundToInt(area.getY() + 44.0f * s), area.getX() + 18.0f * s, area.getRight() - 18.0f * s);
 

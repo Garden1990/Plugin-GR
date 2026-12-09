@@ -43,6 +43,8 @@ public:
     void loadIRSlotB(const juce::File& file);
     juce::String getCurrentIRNameA() const;
     juce::String getCurrentIRNameB() const;
+    DualIRLoader::IRSlotInfo getIRSlotInfoA() const { return irLoader.getSlotInfoA(); }
+    DualIRLoader::IRSlotInfo getIRSlotInfoB() const { return irLoader.getSlotInfoB(); }
 
     juce::AudioProcessorValueTreeState apvts;
 

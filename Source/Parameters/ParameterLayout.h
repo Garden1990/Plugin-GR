@@ -71,17 +71,29 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra1, "Amp Extra 1", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra2, "Amp Extra 2", tenRange, 5.0f));
 
-    // Doble Cargador IR
+    // Doble Cargador IR (con Solo, HPF, LPF y Align ms)
+    auto irHpfRange   = juce::NormalisableRange<float>(20.0f, 300.0f, 1.0f, 0.5f);
+    auto irLpfRange   = juce::NormalisableRange<float>(3000.0f, 20000.0f, 10.0f, 0.5f);
+    auto irAlignRange = juce::NormalisableRange<float>(0.0f, 20.0f, 0.05f);
+
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irAEnabled, "IR A On", true));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irASolo, "IR A Solo", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irALevel, "IR A Level", dbRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irAPan, "IR A Pan",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.01f), 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irAHpf, "IR A HPF", irHpfRange, 75.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irALpf, "IR A LPF", irLpfRange, 12000.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irAAlignMs, "IR A Align", irAlignRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irAPhase, "IR A Phase", false));
 
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBEnabled, "IR B On", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBSolo, "IR B Solo", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBLevel, "IR B Level", dbRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBPan, "IR B Pan",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.01f), 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBHpf, "IR B HPF", irHpfRange, 75.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBLpf, "IR B LPF", irLpfRange, 12000.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBAlignMs, "IR B Align", irAlignRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBPhase, "IR B Phase", false));
 
     // EQ Gráfico (HP/LP barrido completo + 9 Bandas)

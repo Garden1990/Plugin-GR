@@ -7,35 +7,30 @@ class PreEffectsEngine
 public:
     struct Params
     {
-        // Noise Gate
         bool gateOn = true;
         float gateThreshDb = -65.0f;
         float gateReleaseMs = 80.0f;
 
-        // 1. Compressor (Dyna-style)
         bool compOn = false;
-        float compAmount = 4.0f; // 0..10
-        float compLevel = 5.0f;  // 0..10
-        bool compSnappy = false; // Fast vs Smooth attack
+        float compAmount = 4.0f;
+        float compLevel = 5.0f;
+        bool compSnappy = false;
 
-        // 2. Classic TS (TS808/TS9)
         bool tsOn = false;
-        float tsDrive = 1.5f;    // 0..10
-        float tsTone = 6.0f;     // 0..10
-        float tsLevel = 7.5f;    // 0..10
+        float tsDrive = 1.5f;
+        float tsTone = 6.0f;
+        float tsLevel = 7.5f;
 
-        // 3. Precision Drive
         bool precOn = false;
-        float precDrive = 1.0f;  // 0..10
-        float precBright = 5.5f; // 0..10
-        float precVolume = 7.5f; // 0..10
-        int precAttack = 3;      // 0..5 (6 posiciones de tight/low-cut)
+        float precDrive = 1.0f;
+        float precBright = 5.5f;
+        float precVolume = 7.5f;
+        int precAttack = 3;
 
-        // 4. Klon Centaur
         bool klonOn = false;
-        float klonGain = 2.5f;   // 0..10
-        float klonTreble = 5.5f; // 0..10
-        float klonOutput = 6.5f; // 0..10
+        float klonGain = 2.5f;
+        float klonTreble = 5.5f;
+        float klonOutput = 6.5f;
     };
 
     void prepare(const juce::dsp::ProcessSpec& spec)
@@ -74,12 +69,11 @@ public:
 
         updateFilters(p);
 
-        // 0. NOISE GATE (Detector estéreo vinculado para evitar desplazamientos de imagen)
         if (p.gateOn)
         {
             const float threshLin = juce::Decibels::decibelsToGain(p.gateThreshDb);
-            const float closeThreshLin = threshLin * 0.78f; // Histéresis para evitar chattering
-            const float attCoeff = std::exp(-1.0f / (float)(sampleRate * 0.0015)); // 1.5 ms
+            const float closeThreshLin = threshLin * 0.78f;
+            const float attCoeff = std::exp(-1.0f / (float)(sampleRate * 0.0015));
             const float relCoeff = std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
             const float gateOpenSmooth  = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.002));
             const float gateCloseSmooth = 1.0f - std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
@@ -110,12 +104,11 @@ public:
             gateGain = 1.0f;
         }
 
-        // 1. COMPRESSOR (OTA / Dyna-style)
         if (p.compOn)
         {
             const float amt = p.compAmount / 10.0f;
-            const float threshDb = -10.0f - amt * 26.0f; // -10 dB a -36 dB
-            const float ratio = 2.5f + amt * 5.5f;       // 2.5:1 a 8:1
+            const float threshDb = -10.0f - amt * 26.0f;
+            const float ratio = 2.5f + amt * 5.5f;
             const float attTime = p.compSnappy ? 0.0025 : 0.018;
             const float relTime = 0.140;
             const float attC = std::exp(-1.0f / (float)(sampleRate * attTime));
@@ -144,7 +137,6 @@ public:
             }
         }
 
-        // 2. CLASSIC TS (Mid-hump 720Hz + Soft asymmetrical diode clipping)
         if (p.tsOn)
         {
             const float drive = 1.2f + std::pow(p.tsDrive / 10.0f, 1.3f) * 14.0f;
@@ -159,7 +151,6 @@ public:
                     float x = tsPreHpf[ch].processSample(dry);
                     x = tsMidHump[ch].processSample(x);
 
-                    // Clipping suave con mezcla limpia inherente al circuito TS
                     float clipped = std::tanh((x * drive) + 0.08f) - std::tanh(0.08f);
                     float mixed = 0.78f * clipped + 0.22f * dry;
                     mixed = tsToneLpf[ch].processSample(mixed);
@@ -168,7 +159,6 @@ public:
             }
         }
 
-        // 3. PRECISION DRIVE (Attack tight HPF 6 posiciones + Modern overdrive + Bright)
         if (p.precOn)
         {
             const float drive = 1.1f + std::pow(p.precDrive / 10.0f, 1.35f) * 13.0f;
@@ -187,7 +177,6 @@ public:
             }
         }
 
-        // 4. KLON CENTAUR (Clean blend paralelo + germanio suave + medios 1kHz + Treble)
         if (p.klonOn)
         {
             const float gNorm = p.klonGain / 10.0f;
@@ -215,14 +204,12 @@ public:
 private:
     void updateFilters(const Params& p)
     {
-        // TS filters
         const float tsToneHz = 900.0f + (p.tsTone / 10.0f) * 3600.0f;
         auto tsHpf  = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 130.0f, 0.707f);
         auto tsMid  = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, 720.0f, 1.1f,
                         juce::Decibels::decibelsToGain(5.5f));
         auto tsLpf  = juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate, tsToneHz, 0.707f);
 
-        // Precision Drive filters (6 posiciones de Attack: 65 Hz a 260 Hz)
         const float attackFreqs[6] = { 65.0f, 95.0f, 130.0f, 170.0f, 215.0f, 260.0f };
         const int attIdx = juce::jlimit(0, 5, p.precAttack);
         const float brightDb = (p.precBright - 5.0f) * 2.2f;
@@ -230,7 +217,6 @@ private:
         auto prShf = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate, 2400.0f, 0.707f,
                         juce::Decibels::decibelsToGain(brightDb));
 
-        // Klon filters
         const float klonMidDb = 1.5f + (p.klonGain / 10.0f) * 4.5f;
         const float klonTrebDb = (p.klonTreble - 5.0f) * 2.4f;
         auto klMid = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, 980.0f, 0.95f,
