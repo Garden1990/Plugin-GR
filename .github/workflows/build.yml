@@ -46,6 +46,10 @@ jobs:
             Get-ChildItem -Path $artefactsRoot -Filter "*Rioaudio*.exe" -Recurse | Copy-Item -Destination "dist/" -Force
           }
 
+          if (Test-Path "Presets") {
+            Copy-Item -Path "Presets" -Destination "dist/Presets" -Recurse -Force
+          }
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
