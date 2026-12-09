@@ -1,0 +1,96 @@
+#pragma once
+#include <juce_core/juce_core.h>
+
+namespace ParamIDs
+{
+    // Global & Gate
+    inline const juce::String inputGain      { "inputGain" };
+    inline const juce::String outputGain     { "outputGain" };
+    inline const juce::String gateEnabled    { "gateEnabled" };
+    inline const juce::String gateThreshold  { "gateThreshold" };
+    inline const juce::String gateRelease    { "gateRelease" };
+
+    // Pre-Pedal 1: Compressor
+    inline const juce::String compEnabled    { "compEnabled" };
+    inline const juce::String compAmount     { "compAmount" };
+    inline const juce::String compLevel      { "compLevel" };
+    inline const juce::String compSnappy     { "compSnappy" };
+
+    // Pre-Pedal 2: Classic TS
+    inline const juce::String tsEnabled      { "tsEnabled" };
+    inline const juce::String tsDrive        { "tsDrive" };
+    inline const juce::String tsTone         { "tsTone" };
+    inline const juce::String tsLevel        { "tsLevel" };
+
+    // Pre-Pedal 3: Precision Drive
+    inline const juce::String precEnabled    { "precEnabled" };
+    inline const juce::String precDrive      { "precDrive" };
+    inline const juce::String precBright     { "precBright" };
+    inline const juce::String precVolume     { "precVolume" };
+    inline const juce::String precAttack     { "precAttack" }; // 0..5 (Attack 1..6)
+
+    // Pre-Pedal 4: Klon
+    inline const juce::String klonEnabled    { "klonEnabled" };
+    inline const juce::String klonGain       { "klonGain" };
+    inline const juce::String klonTreble     { "klonTreble" };
+    inline const juce::String klonOutput     { "klonOutput" };
+
+    // Amplificador (9 modelos)
+    inline const juce::String ampModel       { "ampModel" }; // 0..8
+    inline const juce::String ampGain        { "ampGain" };
+    inline const juce::String ampBass        { "ampBass" };
+    inline const juce::String ampMid         { "ampMid" };
+    inline const juce::String ampTreble      { "ampTreble" };
+    inline const juce::String ampPresence    { "ampPresence" };
+    inline const juce::String ampDepth       { "ampDepth" };
+    inline const juce::String ampMaster      { "ampMaster" };
+    inline const juce::String ampSwitch1     { "ampSwitch1" }; // Bright / C45 / Tight / Ultra Hi
+    inline const juce::String ampSwitch2     { "ampSwitch2" }; // Sat / Fat / Boost / Ultra Lo
+
+    // Cargador Doble de IRs
+    inline const juce::String irAEnabled     { "irAEnabled" };
+    inline const juce::String irALevel       { "irALevel" };
+    inline const juce::String irAPan         { "irAPan" };
+    inline const juce::String irAPhase       { "irAPhase" };
+
+    inline const juce::String irBEnabled     { "irBEnabled" };
+    inline const juce::String irBLevel       { "irBLevel" };
+    inline const juce::String irBPan         { "irBPan" };
+    inline const juce::String irBPhase       { "irBPhase" };
+
+    // EQ Gráfico (HP, LP y 9 Bandas)
+    inline const juce::String eqEnabled      { "eqEnabled" };
+    inline const juce::String eqHpfFreq      { "eqHpfFreq" };
+    inline const juce::String eqLpfFreq      { "eqLpfFreq" };
+    inline const juce::String eqBand0        { "eqBand0" }; // 63 Hz
+    inline const juce::String eqBand1        { "eqBand1" }; // 125 Hz
+    inline const juce::String eqBand2        { "eqBand2" }; // 250 Hz
+    inline const juce::String eqBand3        { "eqBand3" }; // 500 Hz
+    inline const juce::String eqBand4        { "eqBand4" }; // 1 kHz
+    inline const juce::String eqBand5        { "eqBand5" }; // 2 kHz
+    inline const juce::String eqBand6        { "eqBand6" }; // 4 kHz
+    inline const juce::String eqBand7        { "eqBand7" }; // 8 kHz
+    inline const juce::String eqBand8        { "eqBand8" }; // 16 kHz
+
+    // Post-Pedal 1: Chorus
+    inline const juce::String chorusEnabled  { "chorusEnabled" };
+    inline const juce::String chorusRate     { "chorusRate" };
+    inline const juce::String chorusDepth    { "chorusDepth" };
+    inline const juce::String chorusMix      { "chorusMix" };
+
+    // Post-Pedal 2: Delay
+    inline const juce::String delayEnabled   { "delayEnabled" };
+    inline const juce::String delaySync      { "delaySync" };
+    inline const juce::String delayTimeMs    { "delayTimeMs" };
+    inline const juce::String delaySyncDiv   { "delaySyncDiv" };
+    inline const juce::String delayFeedback  { "delayFeedback" };
+    inline const juce::String delayTone      { "delayTone" };
+    inline const juce::String delayMix       { "delayMix" };
+
+    // Post-Pedal 3: Reverb (Plate / Room)
+    inline const juce::String reverbEnabled  { "reverbEnabled" };
+    inline const juce::String reverbType     { "reverbType" }; // 0 = Room, 1 = Plate
+    inline const juce::String reverbDecay    { "reverbDecay" };
+    inline const juce::String reverbDamping  { "reverbDamping" };
+    inline const juce::String reverbMix      { "reverbMix" };
+}
