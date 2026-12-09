@@ -27,7 +27,7 @@ namespace ParamIDs
     inline const juce::String precDrive      { "precDrive" };
     inline const juce::String precBright     { "precBright" };
     inline const juce::String precVolume     { "precVolume" };
-    inline const juce::String precAttack     { "precAttack" }; // 0..5 (Attack 1..6)
+    inline const juce::String precAttack     { "precAttack" };
 
     // Pre-Pedal 4: Klon
     inline const juce::String klonEnabled    { "klonEnabled" };
@@ -35,7 +35,8 @@ namespace ParamIDs
     inline const juce::String klonTreble     { "klonTreble" };
     inline const juce::String klonOutput     { "klonOutput" };
 
-    // Amplificador (9 modelos)
+    // Amplificador (9 modelos + Bypass)
+    inline const juce::String ampBypass      { "ampBypass" };
     inline const juce::String ampModel       { "ampModel" }; // 0..8
     inline const juce::String ampGain        { "ampGain" };
     inline const juce::String ampBass        { "ampBass" };
@@ -44,8 +45,8 @@ namespace ParamIDs
     inline const juce::String ampPresence    { "ampPresence" };
     inline const juce::String ampDepth       { "ampDepth" };
     inline const juce::String ampMaster      { "ampMaster" };
-    inline const juce::String ampSwitch1     { "ampSwitch1" }; // Bright / C45 / Tight / Ultra Hi
-    inline const juce::String ampSwitch2     { "ampSwitch2" }; // Sat / Fat / Boost / Ultra Lo
+    inline const juce::String ampSwitch1     { "ampSwitch1" };
+    inline const juce::String ampSwitch2     { "ampSwitch2" };
 
     // Cargador Doble de IRs
     inline const juce::String irAEnabled     { "irAEnabled" };
@@ -62,15 +63,15 @@ namespace ParamIDs
     inline const juce::String eqEnabled      { "eqEnabled" };
     inline const juce::String eqHpfFreq      { "eqHpfFreq" };
     inline const juce::String eqLpfFreq      { "eqLpfFreq" };
-    inline const juce::String eqBand0        { "eqBand0" }; // 63 Hz
-    inline const juce::String eqBand1        { "eqBand1" }; // 125 Hz
-    inline const juce::String eqBand2        { "eqBand2" }; // 250 Hz
-    inline const juce::String eqBand3        { "eqBand3" }; // 500 Hz
-    inline const juce::String eqBand4        { "eqBand4" }; // 1 kHz
-    inline const juce::String eqBand5        { "eqBand5" }; // 2 kHz
-    inline const juce::String eqBand6        { "eqBand6" }; // 4 kHz
-    inline const juce::String eqBand7        { "eqBand7" }; // 8 kHz
-    inline const juce::String eqBand8        { "eqBand8" }; // 16 kHz
+    inline const juce::String eqBand0        { "eqBand0" };
+    inline const juce::String eqBand1        { "eqBand1" };
+    inline const juce::String eqBand2        { "eqBand2" };
+    inline const juce::String eqBand3        { "eqBand3" };
+    inline const juce::String eqBand4        { "eqBand4" };
+    inline const juce::String eqBand5        { "eqBand5" };
+    inline const juce::String eqBand6        { "eqBand6" };
+    inline const juce::String eqBand7        { "eqBand7" };
+    inline const juce::String eqBand8        { "eqBand8" };
 
     // Post-Pedal 1: Chorus
     inline const juce::String chorusEnabled  { "chorusEnabled" };
@@ -89,8 +90,12 @@ namespace ParamIDs
 
     // Post-Pedal 3: Reverb (Plate / Room)
     inline const juce::String reverbEnabled  { "reverbEnabled" };
-    inline const juce::String reverbType     { "reverbType" }; // 0 = Room, 1 = Plate
+    inline const juce::String reverbType     { "reverbType" };
     inline const juce::String reverbDecay    { "reverbDecay" };
     inline const juce::String reverbDamping  { "reverbDamping" };
     inline const juce::String reverbMix      { "reverbMix" };
+
+    // Doubler
+    inline const juce::String doublerEnabled { "doublerEnabled" };
+    inline const juce::String doublerWidth   { "doublerWidth" };
 }

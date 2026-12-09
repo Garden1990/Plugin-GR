@@ -1,14 +1,14 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
-GardenAmpSuiteProcessor::GardenAmpSuiteProcessor()
+RioaudioProcessor::RioaudioProcessor()
     : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
                      .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "PARAMETERS", createParameterLayout())
 {
     juce::PropertiesFile::Options opts;
-    opts.applicationName = "GardenAmpSuite";
+    opts.applicationName = "Rioaudio";
     opts.filenameSuffix = ".settings";
     opts.osxLibrarySubFolder = "Application Support";
     appProperties = std::make_unique<juce::PropertiesFile>(opts);
@@ -21,29 +21,31 @@ GardenAmpSuiteProcessor::GardenAmpSuiteProcessor()
     else
     {
         irFolder = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                       .getChildFile("GardenAmpSuite_IRs");
+                       .getChildFile("Rioaudio_IRs");
         irFolder.createDirectory();
     }
 
     rescanIRFolder();
 }
 
-void GardenAmpSuiteProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
-    spec.maximumBlockSize = (juce::uint32)samplesPerBlock;
+    spec.maximumBlockSize = (juce::uint32)juce::jmax(64, samplesPerBlock);
     spec.numChannels = (juce::uint32)getTotalNumOutputChannels();
 
+    ampEngine.prepare(spec);
     irLoader.prepare(spec);
 }
 
-void GardenAmpSuiteProcessor::releaseResources()
+void RioaudioProcessor::releaseResources()
 {
+    ampEngine.reset();
     irLoader.reset();
 }
 
-bool GardenAmpSuiteProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+bool RioaudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
         && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
@@ -56,13 +58,31 @@ bool GardenAmpSuiteProcessor::isBusesLayoutSupported(const BusesLayout& layouts)
     return true;
 }
 
-void GardenAmpSuiteProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
+    // 1. Input Gain
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
 
+    // 2. Motor de los 9 Amplificadores + Amp Bypass
+    AmpEngine::Params ampParams;
+    ampParams.bypass   = apvts.getRawParameterValue(ParamIDs::ampBypass)->load() > 0.5f;
+    ampParams.model    = (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load();
+    ampParams.gain     = apvts.getRawParameterValue(ParamIDs::ampGain)->load();
+    ampParams.bass     = apvts.getRawParameterValue(ParamIDs::ampBass)->load();
+    ampParams.mid      = apvts.getRawParameterValue(ParamIDs::ampMid)->load();
+    ampParams.treble   = apvts.getRawParameterValue(ParamIDs::ampTreble)->load();
+    ampParams.presence = apvts.getRawParameterValue(ParamIDs::ampPresence)->load();
+    ampParams.depth    = apvts.getRawParameterValue(ParamIDs::ampDepth)->load();
+    ampParams.master   = apvts.getRawParameterValue(ParamIDs::ampMaster)->load();
+    ampParams.switch1  = apvts.getRawParameterValue(ParamIDs::ampSwitch1)->load() > 0.5f;
+    ampParams.switch2  = apvts.getRawParameterValue(ParamIDs::ampSwitch2)->load() > 0.5f;
+
+    ampEngine.process(buffer, ampParams);
+
+    // 3. Doble Cargador de IRs
     const bool onA   = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
     const float lvlA = apvts.getRawParameterValue(ParamIDs::irALevel)->load();
     const float panA = apvts.getRawParameterValue(ParamIDs::irAPan)->load();
@@ -75,11 +95,12 @@ void GardenAmpSuiteProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
 
     irLoader.process(buffer, onA, lvlA, panA, invA, onB, lvlB, panB, invB);
 
+    // 4. Output Gain
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
 }
 
-void GardenAmpSuiteProcessor::setIRFolder(const juce::File& folder)
+void RioaudioProcessor::setIRFolder(const juce::File& folder)
 {
     if (folder.isDirectory())
     {
@@ -90,7 +111,7 @@ void GardenAmpSuiteProcessor::setIRFolder(const juce::File& folder)
     }
 }
 
-void GardenAmpSuiteProcessor::rescanIRFolder()
+void RioaudioProcessor::rescanIRFolder()
 {
     availableIRFiles.clear();
     if (irFolder.isDirectory())
@@ -100,20 +121,20 @@ void GardenAmpSuiteProcessor::rescanIRFolder()
     }
 }
 
-void GardenAmpSuiteProcessor::loadIRSlotA(const juce::File& file) { irLoader.loadIR_A(file); }
-void GardenAmpSuiteProcessor::loadIRSlotB(const juce::File& file) { irLoader.loadIR_B(file); }
+void RioaudioProcessor::loadIRSlotA(const juce::File& file) { irLoader.loadIR_A(file); }
+void RioaudioProcessor::loadIRSlotB(const juce::File& file) { irLoader.loadIR_B(file); }
 
-juce::String GardenAmpSuiteProcessor::getCurrentIRNameA() const
+juce::String RioaudioProcessor::getCurrentIRNameA() const
 {
     return irLoader.isLoadedA() ? irLoader.getCurrentFileA().getFileNameWithoutExtension() : "Sin IR (A)";
 }
 
-juce::String GardenAmpSuiteProcessor::getCurrentIRNameB() const
+juce::String RioaudioProcessor::getCurrentIRNameB() const
 {
     return irLoader.isLoadedB() ? irLoader.getCurrentFileB().getFileNameWithoutExtension() : "Sin IR (B)";
 }
 
-void GardenAmpSuiteProcessor::getStateInformation(juce::MemoryBlock& destData)
+void RioaudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty("irPathA", irLoader.getCurrentFileA().getFullPathName(), nullptr);
@@ -122,7 +143,7 @@ void GardenAmpSuiteProcessor::getStateInformation(juce::MemoryBlock& destData)
     copyXmlToBinary(*xml, destData);
 }
 
-void GardenAmpSuiteProcessor::setStateInformation(const void* data, int sizeInBytes)
+void RioaudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
     if (xmlState != nullptr && xmlState->hasTagName(apvts.state.getType()))
@@ -137,12 +158,12 @@ void GardenAmpSuiteProcessor::setStateInformation(const void* data, int sizeInBy
     }
 }
 
-juce::AudioProcessorEditor* GardenAmpSuiteProcessor::createEditor()
+juce::AudioProcessorEditor* RioaudioProcessor::createEditor()
 {
-    return new GardenAmpSuiteEditor(*this);
+    return new RioaudioEditor(*this);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new GardenAmpSuiteProcessor();
+    return new RioaudioProcessor();
 }

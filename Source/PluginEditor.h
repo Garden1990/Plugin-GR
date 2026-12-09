@@ -2,12 +2,13 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "UI/CustomLookAndFeel.h"
+#include "UI/AmpViewComponent.h"
 
-class GardenAmpSuiteEditor : public juce::AudioProcessorEditor
+class RioaudioEditor : public juce::AudioProcessorEditor
 {
 public:
-    explicit GardenAmpSuiteEditor(GardenAmpSuiteProcessor&);
-    ~GardenAmpSuiteEditor() override;
+    explicit RioaudioEditor(RioaudioProcessor&);
+    ~RioaudioEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -17,15 +18,19 @@ private:
     void refreshIRDropdowns();
     void openAudioSettingsIfStandalone();
 
-    GardenAmpSuiteProcessor& processor;
+    RioaudioProcessor& processor;
     SuiteLookAndFeel lnf;
-    int activeTab = 2;
+    int activeTab = 1; // Arranca directamente en los 9 Amplificadores
 
     juce::TextButton tabButtons[5];
     juce::Slider inputSlider, outputSlider;
     juce::Label inputLabel, outputLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt;
 
+    // Vista 2: Amplificadores
+    AmpViewComponent ampView;
+
+    // Vista 3: Cargador Doble de IRs
     juce::TextButton chooseFolderBtn { "Carpeta IRs..." };
     juce::TextButton rescanBtn       { "Actualizar" };
     juce::Label folderPathLabel;
@@ -46,5 +51,5 @@ private:
 
     juce::TextButton audioSettingsBtn { "Audio / ASIO Settings" };
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GardenAmpSuiteEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioEditor)
 };

@@ -6,10 +6,10 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    auto dbRange = juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f);
+    auto dbRange  = juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f);
     auto pctRange = juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f);
     auto tenRange = juce::NormalisableRange<float>(0.0f, 10.0f, 0.05f);
-    auto eqRange = juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f);
+    auto eqRange  = juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f);
 
     // Global & Gate
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::inputGain, "Input", dbRange, 0.0f));
@@ -43,7 +43,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonTreble, "Klon Treble", tenRange, 5.5f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonOutput, "Klon Output", tenRange, 6.5f));
 
-    // 9 Amplificadores
+    // 9 Amplificadores + Bypass
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::ampBypass, "Amp Bypass", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::ampModel, "Amp Model",
         juce::StringArray{
             "Fender Twin",
@@ -96,7 +97,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     for (int i = 0; i < 9; ++i)
         params.push_back(std::make_unique<juce::AudioParameterFloat>(*bandIDs[i], bandNames[i], eqRange, 0.0f));
 
-    // Post-Pedals
+    // Post-Pedals + Doubler
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::chorusEnabled, "Chorus On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::chorusRate, "Chorus Rate",
         juce::NormalisableRange<float>(0.1f, 8.0f, 0.05f), 1.2f));
@@ -119,6 +120,9 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbDecay, "Reverb Decay", pctRange, 45.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbDamping, "Reverb Damp", pctRange, 50.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbMix, "Reverb Mix", pctRange, 25.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::doublerEnabled, "Doubler On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::doublerWidth, "Doubler Width", pctRange, 45.0f));
 
     return { params.begin(), params.end() };
 }

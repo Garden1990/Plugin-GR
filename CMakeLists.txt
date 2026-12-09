@@ -1,27 +1,27 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(GardenAmpSuite VERSION 0.1.0)
+project(Rioaudio VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_subdirectory(JUCE)
 
-juce_add_plugin(GardenAmpSuite
-    COMPANY_NAME "GardenAudio"
+juce_add_plugin(Rioaudio
+    COMPANY_NAME "Rioaudio"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    PLUGIN_MANUFACTURER_CODE Grdn
-    PLUGIN_CODE Gamp
+    PLUGIN_MANUFACTURER_CODE Rioa
+    PLUGIN_CODE Rias
     FORMATS VST3 Standalone
-    PRODUCT_NAME "Garden Amp Suite"
+    PRODUCT_NAME "Rioaudio"
 )
 
-target_sources(GardenAmpSuite
+target_sources(Rioaudio
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginProcessor.h
@@ -30,18 +30,26 @@ target_sources(GardenAmpSuite
         Source/Parameters/ParameterIDs.h
         Source/Parameters/ParameterLayout.h
         Source/DSP/DualIRLoader.h
+        Source/DSP/AmpEngine.h
         Source/UI/CustomLookAndFeel.h
+        Source/UI/AmpViewComponent.h
 )
 
-target_compile_definitions(GardenAmpSuite
+target_include_directories(Rioaudio
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/ASIOSDK/common
+)
+
+target_compile_definitions(Rioaudio
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_CLOUD_STORAGE=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
+        JUCE_ASIO=1
 )
 
-target_link_libraries(GardenAmpSuite
+target_link_libraries(Rioaudio
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp

@@ -1,8 +1,8 @@
 #include "PluginEditor.h"
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
-GardenAmpSuiteEditor::GardenAmpSuiteEditor(GardenAmpSuiteProcessor& p)
-    : AudioProcessorEditor(&p), processor(p)
+RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
+    : AudioProcessorEditor(&p), processor(p), ampView(p.apvts)
 {
     setLookAndFeel(&lnf);
     setSize(1040, 640);
@@ -35,6 +35,10 @@ GardenAmpSuiteEditor::GardenAmpSuiteEditor(GardenAmpSuiteProcessor& p)
     inputAtt  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::inputGain, inputSlider);
     outputAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::outputGain, outputSlider);
 
+    // Vista de los 9 amplificadores
+    addAndMakeVisible(ampView);
+
+    // Vista de IRs
     addAndMakeVisible(chooseFolderBtn);
     addAndMakeVisible(rescanBtn);
     addAndMakeVisible(folderPathLabel);
@@ -103,19 +107,21 @@ GardenAmpSuiteEditor::GardenAmpSuiteEditor(GardenAmpSuiteProcessor& p)
     audioSettingsBtn.onClick = [this] { openAudioSettingsIfStandalone(); };
 
     refreshIRDropdowns();
-    setActiveTab(2);
+    setActiveTab(1);
 }
 
-GardenAmpSuiteEditor::~GardenAmpSuiteEditor()
+RioaudioEditor::~RioaudioEditor()
 {
     setLookAndFeel(nullptr);
 }
 
-void GardenAmpSuiteEditor::setActiveTab(int index)
+void RioaudioEditor::setActiveTab(int index)
 {
     activeTab = index;
     for (int i = 0; i < 5; ++i)
         tabButtons[i].setToggleState(i == activeTab, juce::dontSendNotification);
+
+    ampView.setVisible(activeTab == 1);
 
     const bool showIR = (activeTab == 2);
     chooseFolderBtn.setVisible(showIR);
@@ -135,7 +141,7 @@ void GardenAmpSuiteEditor::setActiveTab(int index)
     repaint();
 }
 
-void GardenAmpSuiteEditor::refreshIRDropdowns()
+void RioaudioEditor::refreshIRDropdowns()
 {
     folderPathLabel.setText("Carpeta: " + processor.getIRFolder().getFullPathName(), juce::dontSendNotification);
 
@@ -153,7 +159,7 @@ void GardenAmpSuiteEditor::refreshIRDropdowns()
     irBCombo.setTextWhenNothingSelected(processor.getCurrentIRNameB());
 }
 
-void GardenAmpSuiteEditor::openAudioSettingsIfStandalone()
+void RioaudioEditor::openAudioSettingsIfStandalone()
 {
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
         holder->showAudioSettingsDialog();
@@ -163,22 +169,30 @@ void GardenAmpSuiteEditor::openAudioSettingsIfStandalone()
             "En modo VST3, la tarjeta de sonido y el Sample Rate los gestiona tu DAW.");
 }
 
-void GardenAmpSuiteEditor::paint(juce::Graphics& g)
+void RioaudioEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(0xff141518));
+    g.fillAll(juce::Colour(0xff121316));
 
-    g.setColour(juce::Colour(0xff1b1d22));
+    // Barra superior
+    g.setColour(juce::Colour(0xff1a1c21));
     g.fillRect(0, 0, getWidth(), 130);
+
+    // Logo Rioaudio arriba a la izquierda sobre Input
+    g.setColour(juce::Colours::white);
+    g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+    g.drawText("RIOAUDIO", 22, 10, 120, 26, juce::Justification::left);
+
+    // Barra inferior
     g.fillRect(0, getHeight() - 40, getWidth(), 40);
 
-    if (activeTab != 2)
+    if (activeTab != 1 && activeTab != 2)
     {
         g.setColour(juce::Colours::lightgrey);
         g.setFont(18.0f);
-        g.drawFittedText("Modulo en construccion - Siguiente paso DSP & UI",
+        g.drawFittedText("Modulo en construccion - Siguiente fase: Pre FX, EQ 9-Band y Post FX",
                          getLocalBounds().reduced(40, 160), juce::Justification::centred, 1);
     }
-    else
+    else if (activeTab == 2)
     {
         g.setColour(juce::Colour(0xff1e2026));
         g.fillRoundedRectangle(60.0f, 200.0f, 420.0f, 360.0f, 10.0f);
@@ -193,7 +207,7 @@ void GardenAmpSuiteEditor::paint(juce::Graphics& g)
     }
 }
 
-void GardenAmpSuiteEditor::resized()
+void RioaudioEditor::resized()
 {
     int tabW = 130;
     int startX = (getWidth() - tabW * 5) / 2;
@@ -206,6 +220,10 @@ void GardenAmpSuiteEditor::resized()
     outputLabel.setBounds(getWidth() - 100, 42, 75, 18);
     outputSlider.setBounds(getWidth() - 100, 60, 75, 65);
 
+    // Vista de los 9 amplis
+    ampView.setBounds(0, 134, getWidth(), getHeight() - 178);
+
+    // Vista de IRs
     chooseFolderBtn.setBounds(60, 150, 120, 30);
     rescanBtn.setBounds(190, 150, 95, 30);
     folderPathLabel.setBounds(300, 150, 680, 30);

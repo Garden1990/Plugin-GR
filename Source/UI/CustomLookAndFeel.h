@@ -6,7 +6,7 @@ class SuiteLookAndFeel : public juce::LookAndFeel_V4
 public:
     SuiteLookAndFeel()
     {
-        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff141518));
+        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff121316));
         setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff4da6ff));
         setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff2c2f36));
         setColour(juce::Slider::thumbColourId, juce::Colours::white);
@@ -29,12 +29,15 @@ public:
         auto cx = bounds.getCentreX();
         auto cy = bounds.getCentreY();
 
-        juce::ColourGradient bodyGrad(juce::Colour(0xff353942), cx, cy - radius,
-                                      juce::Colour(0xff1a1c21), cx, cy + radius, false);
+        auto knobBodyTop = slider.findColour(juce::Slider::thumbColourId).darker(0.65f);
+        auto knobBodyBot = slider.findColour(juce::Slider::thumbColourId).darker(0.85f);
+
+        juce::ColourGradient bodyGrad(knobBodyTop, cx, cy - radius,
+                                      knobBodyBot, cx, cy + radius, false);
         g.setGradientFill(bodyGrad);
         g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
 
-        g.setColour(juce::Colour(0xff4c5260));
+        g.setColour(juce::Colour(0xff5a606e));
         g.drawEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, 1.5f);
 
         juce::Path valueArc;

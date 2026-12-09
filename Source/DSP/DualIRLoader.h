@@ -10,8 +10,9 @@ public:
         convA.prepare(spec);
         convB.prepare(spec);
 
-        bufA.setSize((int)spec.numChannels, (int)spec.maximumBlockSize);
-        bufB.setSize((int)spec.numChannels, (int)spec.maximumBlockSize);
+        const int safeBlockSize = juce::jmax(512, (int)spec.maximumBlockSize * 2);
+        bufA.setSize((int)spec.numChannels, safeBlockSize);
+        bufB.setSize((int)spec.numChannels, safeBlockSize);
     }
 
     void reset()
@@ -58,20 +59,29 @@ public:
         if ((!onA || !loadedA) && (!onB || !loadedB))
             return;
 
-        bufA.makeCopyOf(buffer, true);
-        bufB.makeCopyOf(buffer, true);
+        if (bufA.getNumSamples() < numSamples || bufA.getNumChannels() < numChannels)
+        {
+            bufA.setSize(numChannels, numSamples, false, false, true);
+            bufB.setSize(numChannels, numSamples, false, false, true);
+        }
+
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            bufA.copyFrom(ch, 0, buffer, ch, 0, numSamples);
+            bufB.copyFrom(ch, 0, buffer, ch, 0, numSamples);
+        }
         buffer.clear();
 
         if (onA && loadedA)
         {
-            juce::dsp::AudioBlock<float> blockA(bufA);
+            juce::dsp::AudioBlock<float> blockA(bufA.getArrayOfWritePointers(), (size_t)numChannels, (size_t)numSamples);
             convA.process(juce::dsp::ProcessContextReplacing<float>(blockA));
             applySlotMix(bufA, buffer, gainDbA, panA, invertA, numChannels, numSamples);
         }
 
         if (onB && loadedB)
         {
-            juce::dsp::AudioBlock<float> blockB(bufB);
+            juce::dsp::AudioBlock<float> blockB(bufB.getArrayOfWritePointers(), (size_t)numChannels, (size_t)numSamples);
             convB.process(juce::dsp::ProcessContextReplacing<float>(blockB));
             applySlotMix(bufB, buffer, gainDbB, panB, invertB, numChannels, numSamples);
         }

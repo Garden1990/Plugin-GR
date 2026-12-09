@@ -2,12 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Parameters/ParameterLayout.h"
 #include "DSP/DualIRLoader.h"
+#include "DSP/AmpEngine.h"
 
-class GardenAmpSuiteProcessor : public juce::AudioProcessor
+class RioaudioProcessor : public juce::AudioProcessor
 {
 public:
-    GardenAmpSuiteProcessor();
-    ~GardenAmpSuiteProcessor() override = default;
+    RioaudioProcessor();
+    ~RioaudioProcessor() override = default;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -45,10 +46,11 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
 private:
+    AmpEngine ampEngine;
     DualIRLoader irLoader;
     juce::File irFolder;
     juce::Array<juce::File> availableIRFiles;
     std::unique_ptr<juce::PropertiesFile> appProperties;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GardenAmpSuiteProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioProcessor)
 };
