@@ -70,7 +70,6 @@ public:
         }
     }
 
-    // Calcula la magnitud total en dB para una frecuencia dada (para la grafica visual)
     static float computeMagnitudeDb(float freq, const Params& p)
     {
         if (!p.enabled)
@@ -107,6 +106,47 @@ public:
         }
 
         return juce::jlimit(-24.0f, 18.0f, totalDb);
+    }
+
+    // Calcula sugerencia de curvas de balance de guitarra en mezcla moderna
+    static std::array<float, numBands> computeGuitarBalanceCurve(const juce::AudioBuffer<float>& buffer, double sr)
+    {
+        std::array<float, numBands> out { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        const int numSamples = buffer.getNumSamples();
+        const int chCount = buffer.getNumChannels();
+        if (numSamples < 64 || chCount == 0 || sr <= 0.0)
+            return out;
+
+        float bandEnergy[numBands] {};
+        for (int b = 0; b < numBands; ++b)
+        {
+            juce::dsp::IIR::Filter<float> bp;
+            auto coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(sr, bandFreqs[b], 1.8f);
+            *bp.coefficients = *coeffs;
+            double acc = 0.0;
+            for (int ch = 0; ch < chCount; ++ch)
+            {
+                const float* d = buffer.getReadPointer(ch);
+                for (int i = 0; i < numSamples; i += 2)
+                {
+                    float s = bp.processSample(d[i]);
+                    acc += (double)s * (double)s;
+                }
+            }
+            bandEnergy[b] = (float)(acc / (double)juce::jmax(1, (numSamples / 2) * chCount));
+        }
+
+        // Normaliza contra medios (800 Hz - 1.5 kHz) y aplica recorte de barro (250-400 Hz) + presencia (1.5-4.5 kHz)
+        const float refMid = juce::jmax(1e-9f, 0.5f * (bandEnergy[4] + bandEnergy[5]));
+        const float targetRatios[numBands] = { 0.65f, 0.85f, 0.55f, 0.60f, 1.05f, 1.15f, 1.10f, 0.85f, 0.65f };
+
+        for (int b = 0; b < numBands; ++b)
+        {
+            const float ratio = (bandEnergy[b] + 1e-9f) / refMid;
+            const float diffDb = 10.0f * std::log10(targetRatios[b] / juce::jlimit(0.05f, 20.0f, ratio));
+            out[(size_t)b] = juce::jlimit(-6.0f, 6.0f, std::round(diffDb * 5.0f) / 5.0f);
+        }
+        return out;
     }
 
 private:

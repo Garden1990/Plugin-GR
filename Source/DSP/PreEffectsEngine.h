@@ -15,6 +15,9 @@ public:
         float compAmount = 4.0f;
         float compLevel = 5.0f;
         bool compSnappy = false;
+        float compAttackMs = 12.0f;
+        float compReleaseMs = 140.0f;
+        float compMixPct = 100.0f;
 
         bool tsOn = false;
         float tsDrive = 1.5f;
@@ -26,16 +29,18 @@ public:
         float precBright = 5.5f;
         float precVolume = 7.5f;
         int precAttack = 3;
+        float precMid = 5.0f;
 
         bool klonOn = false;
         float klonGain = 2.5f;
         float klonTreble = 5.5f;
         float klonOutput = 6.5f;
+        float klonBass = 5.0f;
     };
 
     void prepare(const juce::dsp::ProcessSpec& spec)
     {
-        sampleRate = spec.sampleRate;
+        sampleRate = spec.sampleRate > 0.0 ? spec.sampleRate : 44100.0;
         numChannels = juce::jlimit(1, 2, (int)spec.numChannels);
         reset();
     }
@@ -53,8 +58,10 @@ public:
             tsToneLpf[ch].reset();
 
             precAttackHpf[ch].reset();
+            precMidPeak[ch].reset();
             precBrightShelf[ch].reset();
 
+            klonBassShelf[ch].reset();
             klonMidHump[ch].reset();
             klonTrebleShelf[ch].reset();
         }
@@ -109,11 +116,12 @@ public:
             const float amt = p.compAmount / 10.0f;
             const float threshDb = -10.0f - amt * 26.0f;
             const float ratio = 2.5f + amt * 5.5f;
-            const float attTime = p.compSnappy ? 0.0025 : 0.018;
-            const float relTime = 0.140;
-            const float attC = std::exp(-1.0f / (float)(sampleRate * attTime));
-            const float relC = std::exp(-1.0f / (float)(sampleRate * relTime));
+            const double attSec = p.compSnappy ? 0.0025 : juce::jlimit(0.0005, 0.060, (double)p.compAttackMs * 0.001);
+            const double relSec = juce::jlimit(0.020, 0.400, (double)p.compReleaseMs * 0.001);
+            const float attC = std::exp(-1.0f / (float)(sampleRate * attSec));
+            const float relC = std::exp(-1.0f / (float)(sampleRate * relSec));
             const float makeup = juce::Decibels::decibelsToGain((p.compLevel - 5.0f) * 3.0f + amt * 6.5f);
+            const float mix = juce::jlimit(0.0f, 1.0f, p.compMixPct / 100.0f);
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -133,7 +141,11 @@ public:
 
                 const float g = juce::Decibels::decibelsToGain(gainRedDb) * makeup;
                 for (int ch = 0; ch < chCount; ++ch)
-                    buffer.setSample(ch, i, buffer.getSample(ch, i) * g);
+                {
+                    const float dry = buffer.getSample(ch, i);
+                    const float wet = dry * g;
+                    buffer.setSample(ch, i, dry * (1.0f - mix) + wet * mix);
+                }
             }
         }
 
@@ -170,6 +182,7 @@ public:
                 for (int i = 0; i < numSamples; ++i)
                 {
                     float x = precAttackHpf[ch].processSample(data[i]);
+                    x = precMidPeak[ch].processSample(x);
                     float sat = std::tanh(x * drive * 1.15f);
                     sat = precBrightShelf[ch].processSample(sat);
                     data[i] = sat * outGain;
@@ -191,9 +204,10 @@ public:
                 for (int i = 0; i < numSamples; ++i)
                 {
                     float dry = data[i];
-                    float boosted = klonMidHump[ch].processSample(dry);
+                    float bassShaped = klonBassShelf[ch].processSample(dry);
+                    float boosted = klonMidHump[ch].processSample(bassShaped);
                     float clip = std::tanh((boosted * drive) + 0.12f) - std::tanh(0.12f);
-                    float sum = dry * cleanWeight + clip * dirtyWeight;
+                    float sum = bassShaped * cleanWeight + clip * dirtyWeight;
                     sum = klonTrebleShelf[ch].processSample(sum);
                     data[i] = sum * outGain;
                 }
@@ -212,13 +226,19 @@ private:
 
         const float attackFreqs[6] = { 65.0f, 95.0f, 130.0f, 170.0f, 215.0f, 260.0f };
         const int attIdx = juce::jlimit(0, 5, p.precAttack);
+        const float precMidDb = (p.precMid - 5.0f) * 2.2f;
         const float brightDb = (p.precBright - 5.0f) * 2.2f;
         auto prHpf = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, attackFreqs[attIdx], 0.75f);
+        auto prMid = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, 850.0f, 1.05f,
+                        juce::Decibels::decibelsToGain(precMidDb));
         auto prShf = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate, 2400.0f, 0.707f,
                         juce::Decibels::decibelsToGain(brightDb));
 
+        const float klonBassDb = (p.klonBass - 5.0f) * 2.2f;
         const float klonMidDb = 1.5f + (p.klonGain / 10.0f) * 4.5f;
         const float klonTrebDb = (p.klonTreble - 5.0f) * 2.4f;
+        auto klBass = juce::dsp::IIR::Coefficients<float>::makeLowShelf(sampleRate, 180.0f, 0.707f,
+                        juce::Decibels::decibelsToGain(klonBassDb));
         auto klMid = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, 980.0f, 0.95f,
                         juce::Decibels::decibelsToGain(klonMidDb));
         auto klShf = juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate, 2100.0f, 0.707f,
@@ -230,7 +250,9 @@ private:
             *tsMidHump[ch].coefficients       = *tsMid;
             *tsToneLpf[ch].coefficients       = *tsLpf;
             *precAttackHpf[ch].coefficients   = *prHpf;
+            *precMidPeak[ch].coefficients     = *prMid;
             *precBrightShelf[ch].coefficients = *prShf;
+            *klonBassShelf[ch].coefficients   = *klBass;
             *klonMidHump[ch].coefficients     = *klMid;
             *klonTrebleShelf[ch].coefficients = *klShf;
         }
@@ -244,6 +266,6 @@ private:
     float compEnv = 0.0f;
 
     juce::dsp::IIR::Filter<float> tsPreHpf[2], tsMidHump[2], tsToneLpf[2];
-    juce::dsp::IIR::Filter<float> precAttackHpf[2], precBrightShelf[2];
-    juce::dsp::IIR::Filter<float> klonMidHump[2], klonTrebleShelf[2];
+    juce::dsp::IIR::Filter<float> precAttackHpf[2], precMidPeak[2], precBrightShelf[2];
+    juce::dsp::IIR::Filter<float> klonBassShelf[2], klonMidHump[2], klonTrebleShelf[2];
 };

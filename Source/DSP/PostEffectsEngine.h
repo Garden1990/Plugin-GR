@@ -21,6 +21,7 @@ public:
         float delayMod = 22.0f;
         float delayMix = 28.0f;
         bool delayPingPong = true;
+        float delayDucking = 25.0f; // 0..100% ducking cuando entra la señal directa
         double hostBpm = 120.0;
 
         // 2. Reverb (Lexicon 224 Style 8-Line Hadamard FDN: Plate / Hall / Room / Ambient)
@@ -31,6 +32,7 @@ public:
         float reverbDamping = 58.0f; // Tone (0=oscuro, 100=brillante)
         float reverbMod = 25.0f;
         float reverbMix = 26.0f;
+        float reverbShimmer = 0.0f; // 0..100% realimentacion octava aguda en la cola
 
         // 3. Chorus (Boss CE-2 / Dimension D / Tri-Chorus)
         bool chorusOn = false;
@@ -39,6 +41,7 @@ public:
         float chorusDepth = 42.0f;
         float chorusTone = 65.0f;
         float chorusMix = 40.0f;
+        float chorusWidth = 75.0f; // 0..100% amplitud estéreo / mezcla lateral
 
         // 4. Global Doubler (Top Bar)
         bool doublerOn = false;
@@ -49,7 +52,6 @@ public:
     {
         sampleRate = spec.sampleRate > 0.0 ? spec.sampleRate : 44100.0;
 
-        // Delay buffers (up to 2.2 seconds)
         const int maxDelaySamples = (int)(sampleRate * 2.2) + 64;
         delayLineL.prepare(spec);
         delayLineR.prepare(spec);
@@ -66,12 +68,10 @@ public:
         delayHpL.setType(juce::dsp::StateVariableTPTFilterType::highpass);
         delayHpR.setType(juce::dsp::StateVariableTPTFilterType::highpass);
 
-        // Reverb Pre-Delay & 8-line FDN buffers
         const int maxPreDelay = (int)(sampleRate * 0.16) + 32;
         revPreDelayL.assign((size_t)maxPreDelay, 0.0f);
         revPreDelayR.assign((size_t)maxPreDelay, 0.0f);
 
-        // Prime-spaced delay lengths scaled by sample rate (Lexicon-inspired)
         const double srScale = sampleRate / 44100.0;
         const int baseLengths[8] = { 1187, 1361, 1559, 1777, 1993, 2237, 2473, 2749 };
         for (int i = 0; i < 8; ++i)
@@ -81,9 +81,9 @@ public:
             fdnBaseDelay[i] = (float)(baseLengths[i] * srScale);
             fdnWriteIdx[i] = 0;
             fdnLpState[i] = 0.0f;
+            shimmerPhase[i] = 0.0f;
         }
 
-        // Chorus lines (up to 40 ms)
         const int maxChorusSamples = (int)(sampleRate * 0.045) + 32;
         chorusLineL.prepare(spec);
         chorusLineR.prepare(spec);
@@ -97,7 +97,6 @@ public:
         chorusLpL.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
         chorusLpR.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
 
-        // Doubler
         doublerDelay.prepare(spec);
         doublerDelay.setMaximumDelayInSamples((int)(sampleRate * 0.05) + 64);
         doublerToneFilter.prepare(spec);
@@ -120,6 +119,7 @@ public:
         smoothedDelaySamples = (float)(0.38 * sampleRate);
         delayWowPhase = 0.0f;
         delayFlutterPhase = 0.0f;
+        duckEnv = 0.0f;
 
         std::fill(revPreDelayL.begin(), revPreDelayL.end(), 0.0f);
         std::fill(revPreDelayR.begin(), revPreDelayR.end(), 0.0f);
@@ -129,6 +129,7 @@ public:
             std::fill(fdnBuffers[i].begin(), fdnBuffers[i].end(), 0.0f);
             fdnWriteIdx[i] = 0;
             fdnLpState[i] = 0.0f;
+            shimmerPhase[i] = 0.0f;
         }
         revLfoPhase = 0.0f;
 
@@ -151,8 +152,6 @@ public:
         if (numSamples == 0 || numChannels == 0)
             return;
 
-        // Cadena POST FX en el orden solicitado:
-        // 1. DELAY -> 2. REVERB -> 3. CHORUS -> 4. DOUBLER
         if (p.delayOn)
             processDelay(buffer, p);
 
@@ -174,7 +173,6 @@ private:
 
         const double bpm = juce::jlimit(40.0, 260.0, p.hostBpm > 0.0 ? p.hostBpm : 120.0);
         const double quarterMs = 60000.0 / bpm;
-        // 0=1/16, 1=1/8D, 2=1/8, 3=1/4D, 4=1/4, 5=1/2
         static constexpr double mults[6] = { 0.25, 0.75, 0.5, 1.5, 1.0, 2.0 };
         const int idx = juce::jlimit(0, 5, p.delaySyncDiv);
         return (float)juce::jlimit(20.0, 2000.0, quarterMs * mults[idx]);
@@ -192,26 +190,25 @@ private:
         const float mix = juce::jlimit(0.0f, 1.0f, p.delayMix / 100.0f);
         const float toneNorm = juce::jlimit(0.0f, 1.0f, p.delayTone / 100.0f);
         const float modNorm = juce::jlimit(0.0f, 1.0f, p.delayMod / 100.0f);
+        const float duckAmt = juce::jlimit(0.0f, 1.0f, p.delayDucking / 100.0f);
 
-        // Curva de filtrado segun modo:
-        // 0 = Tape Echo (RE-201), 1 = Digital limpio, 2 = Analog BBD oscuro
         float lpFreq = 12000.0f;
         float hpFreq = 60.0f;
         float driveAmt = 1.0f;
 
-        if (p.delayMode == 0) // Tape Echo
+        if (p.delayMode == 0)
         {
             lpFreq = 1600.0f + toneNorm * 5800.0f;
             hpFreq = 110.0f;
             driveAmt = 1.35f;
         }
-        else if (p.delayMode == 1) // Digital
+        else if (p.delayMode == 1)
         {
             lpFreq = 3500.0f + toneNorm * 14500.0f;
             hpFreq = 45.0f;
             driveAmt = 1.0f;
         }
-        else // Analog BBD
+        else
         {
             lpFreq = 1100.0f + toneNorm * 3600.0f;
             hpFreq = 130.0f;
@@ -228,6 +225,8 @@ private:
         const float wowInc     = (float)(2.0 * juce::MathConstants<double>::pi * 0.68 / sampleRate);
         const float flutterInc = (float)(2.0 * juce::MathConstants<double>::pi * 5.4 / sampleRate);
 
+        const float duckAtt = std::exp(-1.0f / (float)(sampleRate * 0.012));
+        const float duckRel = std::exp(-1.0f / (float)(sampleRate * 0.220));
         const float maxAllowed = (float)(sampleRate * 2.1);
 
         for (int i = 0; i < numSamples; ++i)
@@ -235,7 +234,14 @@ private:
             const float inL = left[i];
             const float inR = stereo ? right[i] : inL;
 
-            // Suavizado exponencial del tiempo para efecto tape pitch-glide sin clicks
+            const float peakIn = juce::jmax(std::abs(inL), std::abs(inR));
+            if (peakIn > duckEnv)
+                duckEnv = duckAtt * duckEnv + (1.0f - duckAtt) * peakIn;
+            else
+                duckEnv = duckRel * duckEnv + (1.0f - duckRel) * peakIn;
+
+            const float duckFactor = juce::jlimit(0.15f, 1.0f, 1.0f - duckAmt * juce::jmin(1.0f, duckEnv * 3.5f));
+
             smoothedDelaySamples += 0.0018f * (targetSamples - smoothedDelaySamples);
 
             const float wow = std::sin(delayWowPhase) * wowDepthSamples;
@@ -251,7 +257,6 @@ private:
             const float readL = delayLineL.popSample(0, dL, true);
             const float readR = delayLineR.popSample(0, dR, true);
 
-            // Filtrado + saturacion suave de cinta/BBD en lazo de realimentacion
             float fbkL = delayHpL.processSample(0, delayLpL.processSample(0, readL));
             float fbkR = delayHpR.processSample(0, delayLpR.processSample(0, readR));
 
@@ -273,9 +278,10 @@ private:
                 delayLineR.pushSample(0, inR + fbkR * feedback);
             }
 
-            left[i] = inL + readL * mix;
+            const float effectiveMix = mix * duckFactor;
+            left[i] = inL + readL * effectiveMix;
             if (stereo)
-                right[i] = inR + readR * mix;
+                right[i] = inR + readR * effectiveMix;
         }
     }
 
@@ -290,9 +296,8 @@ private:
         const float dampNorm  = juce::jlimit(0.0f, 1.0f, p.reverbDamping / 100.0f);
         const float modNorm   = juce::jlimit(0.0f, 1.0f, p.reverbMod / 100.0f);
         const float mix       = juce::jlimit(0.0f, 1.0f, p.reverbMix / 100.0f);
+        const float shimmerAmt = juce::jlimit(0.0f, 1.0f, p.reverbShimmer / 100.0f) * 0.45f;
 
-        // Ajuste de tamano y ganancia de realimentacion segun tipo:
-        // 0=Plate (brillante y densa), 1=Hall (amplia y envolvente), 2=Room (corta y natural), 3=Ambient (cola larga)
         float sizeScale = 1.0f;
         float baseFbk = 0.72f + decayNorm * 0.24f;
         if (p.reverbType == 0)      { sizeScale = 0.88f; baseFbk = 0.70f + decayNorm * 0.25f; }
@@ -301,8 +306,6 @@ private:
         else                        { sizeScale = 1.48f; baseFbk = 0.80f + decayNorm * 0.175f; }
 
         baseFbk = juce::jlimit(0.35f, 0.975f, baseFbk);
-
-        // Coeficiente one-pole damping (mayor dampNorm = mas brillo, menor amortiguacion)
         const float dampCoeff = 0.14f + dampNorm * 0.74f;
 
         const int preBufSize = (int)revPreDelayL.size();
@@ -311,13 +314,14 @@ private:
 
         const float lfoInc = (float)(2.0 * juce::MathConstants<double>::pi * 0.42 / sampleRate);
         const float modDepth = modNorm * (float)(0.00055 * sampleRate);
+        const float shimmerWindow = (float)(0.025 * sampleRate);
+        const float shimmerRate = (float)(1.0 / shimmerWindow);
 
         for (int i = 0; i < numSamples; ++i)
         {
             const float inL = left[i];
             const float inR = stereo ? right[i] : inL;
 
-            // Pre-delay stereo
             revPreDelayL[(size_t)revPreWriteIdx] = inL;
             revPreDelayR[(size_t)revPreWriteIdx] = inR;
             int preReadIdx = revPreWriteIdx - preDelaySamples;
@@ -330,8 +334,8 @@ private:
             if (revLfoPhase > juce::MathConstants<float>::twoPi)
                 revLfoPhase -= juce::MathConstants<float>::twoPi;
 
-            // Lectura de las 8 lineas de retardo con interpolacion lineal modulada
             float x[8];
+            float shSum = 0.0f;
             for (int k = 0; k < 8; ++k)
             {
                 const auto& buf = fdnBuffers[k];
@@ -346,12 +350,25 @@ private:
                 const float frac = readPos - std::floor(readPos);
                 const float raw = buf[(size_t)idx0] * (1.0f - frac) + buf[(size_t)idx1] * frac;
 
-                // Filtro de amortiguacion de agudos (damping)
                 fdnLpState[k] += dampCoeff * (raw - fdnLpState[k]);
                 x[k] = fdnLpState[k];
+
+                if (shimmerAmt > 0.001f)
+                {
+                    // Lectura a doble velocidad en ventana circular para octava aguda suave
+                    shimmerPhase[k] += shimmerRate;
+                    if (shimmerPhase[k] >= 1.0f) shimmerPhase[k] -= 1.0f;
+                    const float tapDelay = 4.0f + shimmerPhase[k] * shimmerWindow;
+                    float sPos = (float)fdnWriteIdx[k] - tapDelay;
+                    while (sPos < 0.0f) sPos += (float)bSize;
+                    const int s0 = ((int)sPos) % bSize;
+                    const int s1 = (s0 + 1) % bSize;
+                    const float sFrac = sPos - std::floor(sPos);
+                    const float winEnv = std::sin(shimmerPhase[k] * juce::MathConstants<float>::pi);
+                    shSum += (buf[(size_t)s0] * (1.0f - sFrac) + buf[(size_t)s1] * sFrac) * winEnv;
+                }
             }
 
-            // Matriz ortogonal Hadamard 8x8 (normalizada por 1/sqrt(8) = 0.35355339f)
             const float a0 = x[0] + x[1], a1 = x[0] - x[1];
             const float a2 = x[2] + x[3], a3 = x[2] - x[3];
             const float a4 = x[4] + x[5], a5 = x[4] - x[5];
@@ -370,15 +387,15 @@ private:
 
             const float monoIn = 0.5f * (pdL + pdR);
             const float diffIn = 0.35f * (pdL - pdR);
+            const float shFeed = (shSum * 0.25f) * shimmerAmt;
 
             for (int k = 0; k < 8; ++k)
             {
                 const float inj = (k % 2 == 0) ? (monoIn + diffIn) : (monoIn - diffIn);
-                fdnBuffers[k][(size_t)fdnWriteIdx[k]] = inj * 0.35f + y[k] * baseFbk;
+                fdnBuffers[k][(size_t)fdnWriteIdx[k]] = inj * 0.35f + y[k] * baseFbk + shFeed;
                 fdnWriteIdx[k] = (fdnWriteIdx[k] + 1) % (int)fdnBuffers[k].size();
             }
 
-            // Salida estereo descorrelacionada
             const float wetL = 0.42f * (x[0] + x[2] - x[4] + x[6]);
             const float wetR = 0.42f * (x[1] - x[3] + x[5] + x[7]);
 
@@ -398,31 +415,29 @@ private:
         const float depthNorm = juce::jlimit(0.0f, 1.0f, p.chorusDepth / 100.0f);
         const float toneNorm  = juce::jlimit(0.0f, 1.0f, p.chorusTone / 100.0f);
         const float mix       = juce::jlimit(0.0f, 1.0f, p.chorusMix / 100.0f);
+        const float widthNorm = juce::jlimit(0.0f, 1.0f, p.chorusWidth / 100.0f);
 
-        // Tono BBD calido estilo Boss CE-2 (2.2 kHz a 11 kHz en la senal wet)
         const float cutoff = 2200.0f + toneNorm * 8800.0f;
         chorusLpL.setCutoffFrequency(cutoff);
         chorusLpR.setCutoffFrequency(cutoff);
 
-        // Parametros segun modo:
-        // 0=CE-2 Classic, 1=Dimension I (sutil y ancho), 2=Dimension II (profundo), 3=Tri-Chorus
         float rateHz = juce::jlimit(0.1f, 6.0f, p.chorusRate);
         float baseMs = 7.5f;
         float swingMs = 2.8f * depthNorm;
 
-        if (p.chorusMode == 1) // Dimension I
+        if (p.chorusMode == 1)
         {
             rateHz *= 0.55f;
             baseMs = 9.0f;
             swingMs = 1.6f * (0.35f + 0.65f * depthNorm);
         }
-        else if (p.chorusMode == 2) // Dimension II
+        else if (p.chorusMode == 2)
         {
             rateHz *= 0.85f;
             baseMs = 11.5f;
             swingMs = 3.2f * (0.4f + 0.6f * depthNorm);
         }
-        else if (p.chorusMode == 3) // Tri-Chorus
+        else if (p.chorusMode == 3)
         {
             baseMs = 10.0f;
             swingMs = 3.6f * depthNorm;
@@ -441,7 +456,6 @@ private:
             chorusLineR.pushSample(0, inR);
             chorusLineC.pushSample(0, 0.5f * (inL + inR));
 
-            // LFO en cuadratura / trifasico para imagen estereo amplia sin hueco central
             const float lfo1 = std::sin(chorusLfoPhase);
             const float lfo2 = std::sin(chorusLfoPhase + juce::MathConstants<float>::pi);
             const float lfo3 = std::sin(chorusLfoPhase * 0.73f + 1.0472f);
@@ -456,7 +470,7 @@ private:
             float wetL = chorusLineL.popSample(0, dL, true);
             float wetR = chorusLineR.popSample(0, dR, true);
 
-            if (p.chorusMode == 3) // Tri-Chorus suma voz central desfasada 120 deg
+            if (p.chorusMode == 3)
             {
                 const float dC = juce::jmax(2.0f, baseSamples * 1.15f + lfo3 * swingSamples);
                 const float wetC = chorusLineC.popSample(0, dC, true);
@@ -467,9 +481,15 @@ private:
             wetL = chorusLpL.processSample(0, wetL);
             wetR = chorusLpR.processSample(0, wetR);
 
-            left[i] = inL * (1.0f - 0.35f * mix) + wetL * mix;
+            // Control de amplitud / anchura estéreo (Mid/Side)
+            const float midW = 0.5f * (wetL + wetR);
+            const float sideW = 0.5f * (wetL - wetR) * (0.25f + 1.45f * widthNorm);
+            const float finalWetL = midW + sideW;
+            const float finalWetR = midW - sideW;
+
+            left[i] = inL * (1.0f - 0.35f * mix) + finalWetL * mix;
             if (stereo)
-                right[i] = inR * (1.0f - 0.35f * mix) + wetR * mix;
+                right[i] = inR * (1.0f - 0.35f * mix) + finalWetR * mix;
         }
     }
 
@@ -504,7 +524,6 @@ private:
 
     double sampleRate = 44100.0;
 
-    // Delay state
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> delayLineL { 96000 };
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> delayLineR { 96000 };
     juce::dsp::StateVariableTPTFilter<float> delayLpL, delayLpR, delayHpL, delayHpR;
@@ -513,24 +532,23 @@ private:
     float smoothedDelaySamples = 16000.0f;
     float delayWowPhase = 0.0f;
     float delayFlutterPhase = 0.0f;
+    float duckEnv = 0.0f;
 
-    // Reverb FDN state
     std::vector<float> revPreDelayL, revPreDelayR;
     int revPreWriteIdx = 0;
     std::array<std::vector<float>, 8> fdnBuffers;
     std::array<float, 8> fdnBaseDelay {};
     std::array<int, 8> fdnWriteIdx {};
     std::array<float, 8> fdnLpState {};
+    std::array<float, 8> shimmerPhase {};
     float revLfoPhase = 0.0f;
 
-    // Chorus state
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> chorusLineL { 4096 };
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> chorusLineR { 4096 };
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> chorusLineC { 4096 };
     juce::dsp::StateVariableTPTFilter<float> chorusLpL, chorusLpR;
     float chorusLfoPhase = 0.0f;
 
-    // Doubler state
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> doublerDelay { 4096 };
     juce::dsp::StateVariableTPTFilter<float> doublerToneFilter;
     float doublerLfoPhase = 0.0f;

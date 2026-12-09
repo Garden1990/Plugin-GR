@@ -39,9 +39,12 @@ public:
 
     void prepare(const juce::dsp::ProcessSpec& spec)
     {
-        baseSampleRate = spec.sampleRate;
+        baseSampleRate = spec.sampleRate > 0.0 ? spec.sampleRate : 44100.0;
         numChannels = juce::jmax(1, (int)spec.numChannels);
         maxBlockSize = juce::jmax(64, (int)spec.maximumBlockSize);
+
+        for (int i = 0; i < 3; ++i)
+            oversamplers[i].reset();
 
         rebuildOversampler(1);
 

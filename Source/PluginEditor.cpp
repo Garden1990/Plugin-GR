@@ -177,6 +177,11 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(ampView);
     addAndMakeVisible(cabIrView);
     addAndMakeVisible(graphicEqView);
+    graphicEqView.onAutoMatchRequested = [this]
+    {
+        processor.applyAutoMatchEq();
+        setHoverDescription("AUTO-MATCH aplicado: curva equilibrada de guitarra calculada sobre tu señal.");
+    };
     addAndMakeVisible(postFxView);
 
     cabIrView.onChooseFolder = [this]

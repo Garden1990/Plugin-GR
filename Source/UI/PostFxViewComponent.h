@@ -21,7 +21,7 @@ public:
                                 juce::Colour accent, juce::Colour knobBody, juce::Colour textCol)
         {
             s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-            s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 52, 15);
+            s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 50, 14);
             s.setScrollWheelEnabled(true);
             s.setColour(juce::Slider::rotarySliderFillColourId, accent);
             s.setColour(juce::Slider::thumbColourId, knobBody);
@@ -34,7 +34,7 @@ public:
             addAndMakeVisible(l);
         };
 
-        // 1. DELAY (Space Echo / Digital / Analog BBD)
+        // 1. DELAY
         delayModeCombo.addItemList({ "Tape Echo", "Digital", "Analog BBD" }, 1);
         delayModeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(delayModeCombo);
@@ -57,25 +57,29 @@ public:
         delayFbkSlider.setTextValueSuffix("%");
         setupKnob(delayToneSlider, delayToneLabel, "TONE",      dlyAccent, dlyKnob, juce::Colours::white);
         setupKnob(delayModSlider,  delayModLabel,  "TAPE MOD",  dlyAccent, dlyKnob, juce::Colours::white);
+        setupKnob(delayDuckSlider, delayDuckLabel, "DUCKING",   dlyAccent, dlyKnob, juce::Colours::white);
+        delayDuckSlider.setTextValueSuffix("%");
         setupKnob(delayMixSlider,  delayMixLabel,  "MIX",       dlyAccent, dlyKnob, juce::Colours::white);
         delayMixSlider.setTextValueSuffix("%");
 
-        // 2. REVERB (Lexicon 224 Plate / Hall / Room / Ambient)
+        // 2. REVERB
         reverbTypeCombo.addItemList({ "Plate", "Hall", "Room", "Ambient" }, 1);
         reverbTypeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(reverbTypeCombo);
 
         const juce::Colour revAccent(0xffc084fc);
         const juce::Colour revKnob(0xff1b1528);
-        setupKnob(revDecaySlider, revDecayLabel, "DECAY",     revAccent, revKnob, juce::Colours::white);
-        setupKnob(revPreSlider,   revPreLabel,   "PRE-DELAY", revAccent, revKnob, juce::Colours::white);
+        setupKnob(revDecaySlider,   revDecayLabel,   "DECAY",     revAccent, revKnob, juce::Colours::white);
+        setupKnob(revPreSlider,     revPreLabel,     "PRE-DELAY", revAccent, revKnob, juce::Colours::white);
         revPreSlider.setTextValueSuffix(" ms");
-        setupKnob(revDampSlider,  revDampLabel,  "TONE",      revAccent, revKnob, juce::Colours::white);
-        setupKnob(revModSlider,   revModLabel,   "MOD",       revAccent, revKnob, juce::Colours::white);
-        setupKnob(revMixSlider,   revMixLabel,   "MIX",       revAccent, revKnob, juce::Colours::white);
+        setupKnob(revDampSlider,    revDampLabel,    "TONE",      revAccent, revKnob, juce::Colours::white);
+        setupKnob(revModSlider,     revModLabel,     "MOD",       revAccent, revKnob, juce::Colours::white);
+        setupKnob(revShimmerSlider, revShimmerLabel, "SHIMMER",   revAccent, revKnob, juce::Colours::white);
+        revShimmerSlider.setTextValueSuffix("%");
+        setupKnob(revMixSlider,     revMixLabel,     "MIX",       revAccent, revKnob, juce::Colours::white);
         revMixSlider.setTextValueSuffix("%");
 
-        // 3. CHORUS (Boss CE-2 / Roland Dimension D)
+        // 3. CHORUS
         chorusModeCombo.addItemList({ "CE-2 Classic", "Dimension I", "Dimension II", "Tri-Chorus" }, 1);
         chorusModeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(chorusModeCombo);
@@ -86,6 +90,8 @@ public:
         choRateSlider.setTextValueSuffix(" Hz");
         setupKnob(choDepthSlider, choDepthLabel, "DEPTH", choAccent, choKnob, juce::Colours::white);
         setupKnob(choToneSlider,  choToneLabel,  "TONE",  choAccent, choKnob, juce::Colours::white);
+        setupKnob(choWidthSlider, choWidthLabel, "WIDTH", choAccent, choKnob, juce::Colours::white);
+        choWidthSlider.setTextValueSuffix("%");
         setupKnob(choMixSlider,   choMixLabel,   "MIX",   choAccent, choKnob, juce::Colours::white);
         choMixSlider.setTextValueSuffix("%");
 
@@ -98,6 +104,7 @@ public:
         delayFbkAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::delayFeedback, delayFbkSlider);
         delayToneAtt     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::delayTone, delayToneSlider);
         delayModAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::delayMod, delayModSlider);
+        delayDuckAtt     = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::delayDucking, delayDuckSlider);
         delayMixAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::delayMix, delayMixSlider);
 
         revTypeAtt       = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, ParamIDs::reverbType, reverbTypeCombo);
@@ -105,12 +112,14 @@ public:
         revPreAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::reverbPreDelay, revPreSlider);
         revDampAtt       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::reverbDamping, revDampSlider);
         revModAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::reverbMod, revModSlider);
+        revShimmerAtt    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::reverbShimmer, revShimmerSlider);
         revMixAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::reverbMix, revMixSlider);
 
         choModeAtt       = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, ParamIDs::chorusMode, chorusModeCombo);
         choRateAtt       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::chorusRate, choRateSlider);
         choDepthAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::chorusDepth, choDepthSlider);
         choToneAtt       = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::chorusTone, choToneSlider);
+        choWidthAtt      = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::chorusWidth, choWidthSlider);
         choMixAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::chorusMix, choMixSlider);
 
         updateDelaySyncVisibility();
@@ -180,9 +189,8 @@ public:
         const float h = (float)getHeight();
         const float s = w / 1060.0f;
 
-        // Pedalera trasera
-        const float boardTop = h * 0.10f;
-        const float boardBot = h * 0.90f;
+        const float boardTop = h * 0.09f;
+        const float boardBot = h * 0.91f;
         auto boardRect = juce::Rectangle<float>(44.0f * s, boardTop, w - 88.0f * s, boardBot - boardTop);
         g.setColour(juce::Colour(0xff080b12).withAlpha(0.36f));
         g.fillRoundedRectangle(boardRect, 14.0f * s);
@@ -190,8 +198,8 @@ public:
         g.drawRoundedRectangle(boardRect, 14.0f * s, 1.0f * s);
 
         g.setColour(juce::Colour(0xff0f172a).withAlpha(0.65f));
-        g.fillRect(50.0f * s, h * 0.26f, w - 100.0f * s, 12.0f * s);
-        g.fillRect(50.0f * s, h * 0.72f, w - 100.0f * s, 12.0f * s);
+        g.fillRect(50.0f * s, h * 0.25f, w - 100.0f * s, 12.0f * s);
+        g.fillRect(50.0f * s, h * 0.73f, w - 100.0f * s, 12.0f * s);
 
         const bool onStates[3] = {
             apvts.getRawParameterValue(ParamIDs::delayEnabled)->load() > 0.5f,
@@ -240,14 +248,14 @@ public:
     void resized() override
     {
         const float s = (float)getWidth() / 1060.0f;
-        const float labelFont = juce::jlimit(8.5f, 15.0f, 10.0f * s);
-        const int tbW = juce::roundToInt(52.0f * s);
-        const int tbH = juce::roundToInt(14.0f * s);
+        const float labelFont = juce::jlimit(8.0f, 14.5f, 9.6f * s);
+        const int tbW = juce::roundToInt(50.0f * s);
+        const int tbH = juce::roundToInt(13.0f * s);
 
         auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot)
         {
             lb.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            lb.setBounds(slot.removeFromTop(juce::roundToInt(14.0f * s)));
+            lb.setBounds(slot.removeFromTop(juce::roundToInt(13.0f * s)));
             sl.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
             sl.setBounds(slot);
         };
@@ -255,85 +263,88 @@ public:
         // PEDAL 0: DELAY
         {
             auto b = getPedalRect(0);
-            auto inner = b.reduced(juce::roundToInt(16.0f * s), juce::roundToInt(10.0f * s));
-            inner.removeFromTop(juce::roundToInt(44.0f * s));
-            inner.removeFromBottom(juce::roundToInt(68.0f * s));
+            auto inner = b.reduced(juce::roundToInt(14.0f * s), juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(40.0f * s));
+            inner.removeFromBottom(juce::roundToInt(64.0f * s));
 
-            auto topBar = inner.removeFromTop(juce::roundToInt(24.0f * s));
+            auto topBar = inner.removeFromTop(juce::roundToInt(22.0f * s));
             delayModeCombo.setBounds(topBar.removeFromLeft(juce::roundToInt(topBar.getWidth() * 0.54f)));
             topBar.removeFromLeft(juce::roundToInt(6.0f * s));
             delaySyncBtn.setBounds(topBar);
 
-            inner.removeFromTop(juce::roundToInt(6.0f * s));
+            inner.removeFromTop(juce::roundToInt(4.0f * s));
 
-            auto row1 = inner.removeFromTop(juce::roundToInt(78.0f * s));
+            auto row1 = inner.removeFromTop(juce::roundToInt(70.0f * s));
             int colW = row1.getWidth() / 3;
             auto slot0 = row1.removeFromLeft(colW).reduced(2);
             cfgKnobLayout(delayTimeSlider, delayTimeLabel, slot0);
-            delaySyncDivCombo.setBounds(slot0.withTrimmedTop(juce::roundToInt(18.0f * s)).withSizeKeepingCentre(slot0.getWidth() - 4, juce::roundToInt(24.0f * s)));
+            delaySyncDivCombo.setBounds(slot0.withTrimmedTop(juce::roundToInt(16.0f * s)).withSizeKeepingCentre(slot0.getWidth() - 4, juce::roundToInt(22.0f * s)));
 
             cfgKnobLayout(delayFbkSlider, delayFbkLabel, row1.removeFromLeft(colW).reduced(2));
             cfgKnobLayout(delayMixSlider, delayMixLabel, row1.reduced(2));
 
             inner.removeFromTop(juce::roundToInt(4.0f * s));
 
-            auto row2 = inner.removeFromTop(juce::roundToInt(76.0f * s));
-            int halfW = row2.getWidth() / 2;
-            cfgKnobLayout(delayToneSlider, delayToneLabel, row2.removeFromLeft(halfW).reduced(4));
-            cfgKnobLayout(delayModSlider,  delayModLabel,  row2.reduced(4));
+            auto row2 = inner.removeFromTop(juce::roundToInt(70.0f * s));
+            int colW2 = row2.getWidth() / 3;
+            cfgKnobLayout(delayToneSlider, delayToneLabel, row2.removeFromLeft(colW2).reduced(2));
+            cfgKnobLayout(delayModSlider,  delayModLabel,  row2.removeFromLeft(colW2).reduced(2));
+            cfgKnobLayout(delayDuckSlider, delayDuckLabel, row2.reduced(2));
 
             inner.removeFromTop(juce::roundToInt(4.0f * s));
-            delayPingPongBtn.setBounds(inner.removeFromTop(juce::roundToInt(22.0f * s)).withSizeKeepingCentre(juce::roundToInt(120.0f * s), juce::roundToInt(22.0f * s)));
+            delayPingPongBtn.setBounds(inner.removeFromTop(juce::roundToInt(20.0f * s)).withSizeKeepingCentre(juce::roundToInt(116.0f * s), juce::roundToInt(20.0f * s)));
         }
 
         // PEDAL 1: REVERB
         {
             auto b = getPedalRect(1);
-            auto inner = b.reduced(juce::roundToInt(16.0f * s), juce::roundToInt(10.0f * s));
-            inner.removeFromTop(juce::roundToInt(44.0f * s));
-            inner.removeFromBottom(juce::roundToInt(68.0f * s));
+            auto inner = b.reduced(juce::roundToInt(14.0f * s), juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(40.0f * s));
+            inner.removeFromBottom(juce::roundToInt(64.0f * s));
 
-            auto topBar = inner.removeFromTop(juce::roundToInt(24.0f * s));
-            reverbTypeCombo.setBounds(topBar.withSizeKeepingCentre(juce::roundToInt(150.0f * s), juce::roundToInt(24.0f * s)));
+            auto topBar = inner.removeFromTop(juce::roundToInt(22.0f * s));
+            reverbTypeCombo.setBounds(topBar.withSizeKeepingCentre(juce::roundToInt(146.0f * s), juce::roundToInt(22.0f * s)));
 
-            inner.removeFromTop(juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(6.0f * s));
 
-            auto row1 = inner.removeFromTop(juce::roundToInt(80.0f * s));
+            auto row1 = inner.removeFromTop(juce::roundToInt(72.0f * s));
             int colW = row1.getWidth() / 3;
             cfgKnobLayout(revDecaySlider, revDecayLabel, row1.removeFromLeft(colW).reduced(2));
             cfgKnobLayout(revPreSlider,   revPreLabel,   row1.removeFromLeft(colW).reduced(2));
             cfgKnobLayout(revMixSlider,   revMixLabel,   row1.reduced(2));
 
-            inner.removeFromTop(juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(6.0f * s));
 
-            auto row2 = inner.removeFromTop(juce::roundToInt(80.0f * s));
-            int halfW = row2.getWidth() / 2;
-            cfgKnobLayout(revDampSlider, revDampLabel, row2.removeFromLeft(halfW).reduced(4));
-            cfgKnobLayout(revModSlider,  revModLabel,  row2.reduced(4));
+            auto row2 = inner.removeFromTop(juce::roundToInt(72.0f * s));
+            cfgKnobLayout(revDampSlider,    revDampLabel,    row2.removeFromLeft(colW).reduced(2));
+            cfgKnobLayout(revModSlider,     revModLabel,     row2.removeFromLeft(colW).reduced(2));
+            cfgKnobLayout(revShimmerSlider, revShimmerLabel, row2.reduced(2));
         }
 
         // PEDAL 2: CHORUS
         {
             auto b = getPedalRect(2);
-            auto inner = b.reduced(juce::roundToInt(16.0f * s), juce::roundToInt(10.0f * s));
-            inner.removeFromTop(juce::roundToInt(44.0f * s));
-            inner.removeFromBottom(juce::roundToInt(68.0f * s));
+            auto inner = b.reduced(juce::roundToInt(14.0f * s), juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(40.0f * s));
+            inner.removeFromBottom(juce::roundToInt(64.0f * s));
 
-            auto topBar = inner.removeFromTop(juce::roundToInt(24.0f * s));
-            chorusModeCombo.setBounds(topBar.withSizeKeepingCentre(juce::roundToInt(164.0f * s), juce::roundToInt(24.0f * s)));
+            auto topBar = inner.removeFromTop(juce::roundToInt(22.0f * s));
+            chorusModeCombo.setBounds(topBar.withSizeKeepingCentre(juce::roundToInt(156.0f * s), juce::roundToInt(22.0f * s)));
 
-            inner.removeFromTop(juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(6.0f * s));
 
-            auto row1 = inner.removeFromTop(juce::roundToInt(80.0f * s));
-            int halfW = row1.getWidth() / 2;
-            cfgKnobLayout(choRateSlider,  choRateLabel,  row1.removeFromLeft(halfW).reduced(4));
-            cfgKnobLayout(choDepthSlider, choDepthLabel, row1.reduced(4));
+            auto row1 = inner.removeFromTop(juce::roundToInt(72.0f * s));
+            int colW = row1.getWidth() / 3;
+            cfgKnobLayout(choRateSlider,  choRateLabel,  row1.removeFromLeft(colW).reduced(2));
+            cfgKnobLayout(choDepthSlider, choDepthLabel, row1.removeFromLeft(colW).reduced(2));
+            cfgKnobLayout(choMixSlider,   choMixLabel,   row1.reduced(2));
 
-            inner.removeFromTop(juce::roundToInt(8.0f * s));
+            inner.removeFromTop(juce::roundToInt(6.0f * s));
 
-            auto row2 = inner.removeFromTop(juce::roundToInt(80.0f * s));
-            cfgKnobLayout(choToneSlider, choToneLabel, row2.removeFromLeft(halfW).reduced(4));
-            cfgKnobLayout(choMixSlider,  choMixLabel,  row2.reduced(4));
+            auto row2 = inner.removeFromTop(juce::roundToInt(72.0f * s));
+            int halfW = row2.getWidth() / 2;
+            cfgKnobLayout(choToneSlider,  choToneLabel,  row2.removeFromLeft(halfW).reduced(4));
+            cfgKnobLayout(choWidthSlider, choWidthLabel, row2.reduced(4));
         }
     }
 
@@ -342,11 +353,11 @@ private:
     {
         const float w = (float)getWidth();
         const float h = (float)getHeight();
-        const float marginX = w * 0.068f;
-        const float gap = w * 0.028f;
+        const float marginX = w * 0.064f;
+        const float gap = w * 0.026f;
         const float pedalW = (w - marginX * 2.0f - gap * 2.0f) / 3.0f;
-        const float pedalY = h * 0.075f;
-        const float pedalH = h * 0.85f;
+        const float pedalY = h * 0.065f;
+        const float pedalH = h * 0.87f;
 
         return juce::Rectangle<float>(marginX + index * (pedalW + gap), pedalY, pedalW, pedalH).toNearestInt();
     }
@@ -355,9 +366,9 @@ private:
     {
         const float s = (float)getWidth() / 1060.0f;
         auto box = getPedalRect(index).toFloat();
-        auto footArea = box.reduced(14.0f * s, 8.0f * s).removeFromBottom(74.0f * s);
-        const float swR = 16.0f * s;
-        const float swCy = footArea.getY() + 34.0f * s;
+        auto footArea = box.reduced(12.0f * s, 6.0f * s).removeFromBottom(66.0f * s);
+        const float swR = 15.0f * s;
+        const float swCy = footArea.getY() + 30.0f * s;
         const float swCx = footArea.getCentreX();
         return juce::Rectangle<float>(swCx - swR * 1.35f, swCy - swR * 1.35f, swR * 2.7f, swR * 2.7f);
     }
@@ -392,29 +403,27 @@ private:
             g.fillRoundedRectangle(box.reduced(2.0f), corner);
         }
 
-        const float scrOff = 9.0f * s;
-        const float scrR = 3.2f * s;
+        const float scrOff = 8.0f * s;
+        const float scrR = 3.0f * s;
         SuiteLookAndFeel::drawScrew(g, box.getX() + scrOff,     box.getY() + scrOff,     scrR);
         SuiteLookAndFeel::drawScrew(g, box.getRight() - scrOff, box.getY() + scrOff,     scrR);
         SuiteLookAndFeel::drawScrew(g, box.getX() + scrOff,     box.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, box.getRight() - scrOff, box.getBottom() - scrOff, scrR);
 
-        auto header = box.reduced(14.0f * s, 8.0f * s).removeFromTop(36.0f * s);
+        auto header = box.reduced(12.0f * s, 7.0f * s).removeFromTop(32.0f * s);
         g.setColour(st.titleCol);
-        g.setFont(juce::FontOptions(juce::jlimit(11.0f, 19.0f, 14.5f * s), juce::Font::bold));
-        g.drawText(st.title, header.removeFromTop(20.0f * s).toNearestInt(), juce::Justification::centred);
+        g.setFont(juce::FontOptions(juce::jlimit(10.5f, 18.0f, 13.5f * s), juce::Font::bold));
+        g.drawText(st.title, header.removeFromTop(18.0f * s).toNearestInt(), juce::Justification::centred);
 
         g.setColour(st.titleCol.withAlpha(0.78f));
-        g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.5f, 9.0f * s), juce::Font::bold));
+        g.setFont(juce::FontOptions(juce::jlimit(7.5f, 12.0f, 8.6f * s), juce::Font::bold));
         g.drawText(st.subtitle, header.toNearestInt(), juce::Justification::centred);
 
-        // Sin recuadro sombreado bajo el footswitch (chasis limpio)
-        auto footArea = box.reduced(14.0f * s, 8.0f * s).removeFromBottom(74.0f * s);
+        auto footArea = box.reduced(12.0f * s, 6.0f * s).removeFromBottom(66.0f * s);
+        SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 10.0f * s, 4.2f * s, isOn, st.ledCol);
 
-        SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 12.0f * s, 4.6f * s, isOn, st.ledCol);
-
-        const float swR = 13.5f * s;
-        const float swCy = footArea.getY() + 34.0f * s;
+        const float swR = 12.5f * s;
+        const float swCy = footArea.getY() + 30.0f * s;
         const float swCx = footArea.getCentreX();
 
         if (isHovered)
@@ -436,8 +445,8 @@ private:
         g.fillEllipse(swCx - swR, swCy - swR + pressOffset, swR * 2.0f, swR * 2.0f);
 
         g.setColour(isOn ? st.ledCol.brighter(0.35f) : st.titleCol.withAlpha(0.65f));
-        g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.0f, 9.0f * s), juce::Font::bold));
-        g.drawText(isOn ? "ON" : "BYPASS", footArea.removeFromBottom(14.0f * s).toNearestInt(), juce::Justification::centred);
+        g.setFont(juce::FontOptions(juce::jlimit(7.5f, 11.5f, 8.6f * s), juce::Font::bold));
+        g.drawText(isOn ? "ON" : "BYPASS", footArea.removeFromBottom(13.0f * s).toNearestInt(), juce::Justification::centred);
     }
 
     void updateDelaySyncVisibility()
@@ -470,28 +479,31 @@ private:
             hoverBinders.push_back(std::move(b));
         };
 
-        bind(delayModeCombo,   "DELAY MODE: Elige entre Tape Echo (cinta calida), Digital (cristalino) o Analog BBD.");
-        bind(delaySyncBtn,     "BPM SYNC: Sincroniza el tiempo del delay al tempo (BPM) de tu proyecto.");
-        bind(delayPingPongBtn, "PING-PONG: Alterna las repeticiones entre canal izquierdo y derecho.");
-        bind(delayTimeSlider,  "TIME (ms): Tiempo de retardo en milisegundos (20 a 1500 ms).");
-        bind(delaySyncDivCombo,"SUBDIV: Figura ritmica del delay sincronizado (1/16, corchea con puntillo, negra, etc.).");
+        bind(delayModeCombo,   "DELAY MODE: Elige entre Tape Echo, Digital o Analog BBD.");
+        bind(delaySyncBtn,     "BPM SYNC: Sincroniza el tiempo del delay al tempo del host.");
+        bind(delayPingPongBtn, "PING-PONG: Alterna repeticiones entre canales L y R.");
+        bind(delayTimeSlider,  "TIME (ms): Tiempo de retardo en milisegundos.");
+        bind(delaySyncDivCombo,"SUBDIV: Figura ritmica sincronizada al BPM.");
         bind(delayFbkSlider,   "FEEDBACK: Cantidad de repeticiones del eco.");
-        bind(delayToneSlider,  "DELAY TONE: Filtra el brillo de las repeticiones para que no tapen la guitarra.");
-        bind(delayModSlider,   "TAPE MOD: Añade modulacion organica estilo cinta magnetica (Wow & Flutter).");
-        bind(delayMixSlider,   "DELAY MIX: Volumen de las repeticiones mezclado con la guitarra directa.");
+        bind(delayToneSlider,  "DELAY TONE: Filtra el brillo de las repeticiones.");
+        bind(delayModSlider,   "TAPE MOD: Modulacion organica estilo cinta.");
+        bind(delayDuckSlider,  "DUCKING: Atenua el delay mientras tocas para mantener claridad.");
+        bind(delayMixSlider,   "DELAY MIX: Mezcla de repeticiones con la señal directa.");
 
-        bind(reverbTypeCombo,  "REVERB TYPE: Elige entre Plate (estudio densa), Hall (sala amplia), Room o Ambient.");
-        bind(revDecaySlider,   "DECAY: Duracion y tamaño de la cola de reverberacion.");
-        bind(revPreSlider,     "PRE-DELAY: Retardo inicial (0-120 ms) antes de la cola para mantener clara la pua.");
-        bind(revDampSlider,    "REVERB TONE: Controla el brillo o calidez de la cola de reverb.");
-        bind(revModSlider,     "REVERB MOD: Modulacion interna estilo Lexicon para una cola rica y tridimensional.");
-        bind(revMixSlider,     "REVERB MIX: Nivel de mezcla de la reverberacion.");
+        bind(reverbTypeCombo,   "REVERB TYPE: Plate, Hall, Room o Ambient.");
+        bind(revDecaySlider,    "DECAY: Duracion de la cola de reverberacion.");
+        bind(revPreSlider,      "PRE-DELAY: Retardo inicial antes de la cola (ms).");
+        bind(revDampSlider,     "REVERB TONE: Brillo o calidez de la cola.");
+        bind(revModSlider,      "REVERB MOD: Modulacion interna estilo Lexicon.");
+        bind(revShimmerSlider,  "SHIMMER: Añade armonico de octava aguda en la cola.");
+        bind(revMixSlider,      "REVERB MIX: Nivel de mezcla de la reverberacion.");
 
-        bind(chorusModeCombo,  "CHORUS MODE: CE-2 Classic, Dimension I/II (ensanchamiento sedoso) o Tri-Chorus.");
-        bind(choRateSlider,    "CHORUS RATE: Velocidad de oscilacion del efecto (en Hz).");
-        bind(choDepthSlider,   "CHORUS DEPTH: Profundidad de modulacion y desafinacion estereo.");
-        bind(choToneSlider,    "CHORUS TONE: Control de brillo analógico estilo BBD.");
-        bind(choMixSlider,     "CHORUS MIX: Mezcla del chorus con la señal limpia o distorsionada.");
+        bind(chorusModeCombo,  "CHORUS MODE: CE-2 Classic, Dimension I/II o Tri-Chorus.");
+        bind(choRateSlider,    "CHORUS RATE: Velocidad de oscilacion en Hz.");
+        bind(choDepthSlider,   "CHORUS DEPTH: Profundidad de modulacion.");
+        bind(choToneSlider,    "CHORUS TONE: Brillo analógico estilo BBD.");
+        bind(choWidthSlider,   "CHORUS WIDTH: Amplitud estéreo lateral del chorus.");
+        bind(choMixSlider,     "CHORUS MIX: Mezcla del chorus.");
     }
 
     juce::AudioProcessorValueTreeState& apvts;
@@ -499,32 +511,28 @@ private:
     std::vector<std::unique_ptr<HoverHelpBinder>> hoverBinders;
     int hoveredFootswitch = -1;
 
-    // 1. Delay controls
     juce::ComboBox delayModeCombo, delaySyncDivCombo;
     juce::ToggleButton delaySyncBtn, delayPingPongBtn;
-    juce::Slider delayTimeSlider, delayFbkSlider, delayToneSlider, delayModSlider, delayMixSlider;
-    juce::Label delayTimeLabel, delayFbkLabel, delayToneLabel, delayModLabel, delayMixLabel;
+    juce::Slider delayTimeSlider, delayFbkSlider, delayToneSlider, delayModSlider, delayDuckSlider, delayMixSlider;
+    juce::Label delayTimeLabel, delayFbkLabel, delayToneLabel, delayModLabel, delayDuckLabel, delayMixLabel;
 
-    // 2. Reverb controls
     juce::ComboBox reverbTypeCombo;
-    juce::Slider revDecaySlider, revPreSlider, revDampSlider, revModSlider, revMixSlider;
-    juce::Label revDecayLabel, revPreLabel, revDampLabel, revModLabel, revMixLabel;
+    juce::Slider revDecaySlider, revPreSlider, revDampSlider, revModSlider, revShimmerSlider, revMixSlider;
+    juce::Label revDecayLabel, revPreLabel, revDampLabel, revModLabel, revShimmerLabel, revMixLabel;
 
-    // 3. Chorus controls
     juce::ComboBox chorusModeCombo;
-    juce::Slider choRateSlider, choDepthSlider, choToneSlider, choMixSlider;
-    juce::Label choRateLabel, choDepthLabel, choToneLabel, choMixLabel;
+    juce::Slider choRateSlider, choDepthSlider, choToneSlider, choWidthSlider, choMixSlider;
+    juce::Label choRateLabel, choDepthLabel, choToneLabel, choWidthLabel, choMixLabel;
 
-    // Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> delayModeAtt, delaySyncDivAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> delaySyncAtt, delayPingPongAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> delayTimeAtt, delayFbkAtt, delayToneAtt, delayModAtt, delayMixAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> delayTimeAtt, delayFbkAtt, delayToneAtt, delayModAtt, delayDuckAtt, delayMixAtt;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> revTypeAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> revDecayAtt, revPreAtt, revDampAtt, revModAtt, revMixAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> revDecayAtt, revPreAtt, revDampAtt, revModAtt, revShimmerAtt, revMixAtt;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> choModeAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> choRateAtt, choDepthAtt, choToneAtt, choMixAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> choRateAtt, choDepthAtt, choToneAtt, choWidthAtt, choMixAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PostFxViewComponent)
 };

@@ -63,6 +63,7 @@ public:
     float getInputLevel() const noexcept { return inputLevel.load(std::memory_order_relaxed); }
     float getOutputLevel() const noexcept { return outputLevel.load(std::memory_order_relaxed); }
     float getDetectedPitchHz() const noexcept { return detectedPitchHz.load(std::memory_order_relaxed); }
+    void applyAutoMatchEq();
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -88,6 +89,7 @@ private:
     double currentSampleRate = 44100.0;
     std::vector<float> pitchRingBuffer;
     int pitchWritePos = 0;
+    juce::AudioBuffer<float> autoMatchScratchBuffer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioProcessor)
 };

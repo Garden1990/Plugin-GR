@@ -17,6 +17,9 @@ namespace ParamIDs
     inline const juce::String compAmount     { "compAmount" };
     inline const juce::String compLevel      { "compLevel" };
     inline const juce::String compSnappy     { "compSnappy" };
+    inline const juce::String compAttack     { "compAttack" };
+    inline const juce::String compRelease    { "compRelease" };
+    inline const juce::String compMix        { "compMix" };
 
     // Pre-Pedal 2: Classic TS
     inline const juce::String tsEnabled      { "tsEnabled" };
@@ -30,12 +33,14 @@ namespace ParamIDs
     inline const juce::String precBright     { "precBright" };
     inline const juce::String precVolume     { "precVolume" };
     inline const juce::String precAttack     { "precAttack" };
+    inline const juce::String precMid        { "precMid" };
 
     // Pre-Pedal 4: Klon
     inline const juce::String klonEnabled    { "klonEnabled" };
     inline const juce::String klonGain       { "klonGain" };
     inline const juce::String klonTreble     { "klonTreble" };
     inline const juce::String klonOutput     { "klonOutput" };
+    inline const juce::String klonBass       { "klonBass" };
 
     // Amplificador (9 modelos + Bypass + Controles extra)
     inline const juce::String ampBypass      { "ampBypass" };
@@ -84,6 +89,7 @@ namespace ParamIDs
     inline const juce::String eqBand6        { "eqBand6" };
     inline const juce::String eqBand7        { "eqBand7" };
     inline const juce::String eqBand8        { "eqBand8" };
+    inline const juce::String eqAutoMatch    { "eqAutoMatch" };
 
     // Post-Pedal 1: Delay (Space Echo / Tape & Ping-Pong)
     inline const juce::String delayEnabled   { "delayEnabled" };
@@ -96,6 +102,7 @@ namespace ParamIDs
     inline const juce::String delayMod       { "delayMod" };      // Wow & Flutter / Tape Age
     inline const juce::String delayMix       { "delayMix" };
     inline const juce::String delayPingPong  { "delayPingPong" };
+    inline const juce::String delayDucking   { "delayDucking" };
 
     // Post-Pedal 2: Reverb (Lexicon 224 Style Plate / Hall / Room / Shimmer)
     inline const juce::String reverbEnabled  { "reverbEnabled" };
@@ -105,6 +112,7 @@ namespace ParamIDs
     inline const juce::String reverbDamping  { "reverbDamping" };
     inline const juce::String reverbMod      { "reverbMod" };
     inline const juce::String reverbMix      { "reverbMix" };
+    inline const juce::String reverbShimmer  { "reverbShimmer" };
 
     // Post-Pedal 3: Chorus (Boss CE-2 / Roland Dimension D)
     inline const juce::String chorusEnabled  { "chorusEnabled" };
@@ -113,6 +121,7 @@ namespace ParamIDs
     inline const juce::String chorusDepth    { "chorusDepth" };
     inline const juce::String chorusTone     { "chorusTone" };
     inline const juce::String chorusMix      { "chorusMix" };
+    inline const juce::String chorusWidth    { "chorusWidth" };
 
     // Doubler (en barra superior estilo Neural)
     inline const juce::String doublerEnabled { "doublerEnabled" };

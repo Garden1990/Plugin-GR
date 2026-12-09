@@ -38,6 +38,8 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     pitchRingBuffer.assign((size_t)juce::jmax(2048, (int)(currentSampleRate * 0.06)), 0.0f);
     pitchWritePos = 0;
+    autoMatchScratchBuffer.setSize(juce::jmax(1, getTotalNumOutputChannels()), juce::jmax(2048, samplesPerBlock * 4));
+    autoMatchScratchBuffer.clear();
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -166,6 +168,9 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     preParams.compAmount    = apvts.getRawParameterValue(ParamIDs::compAmount)->load();
     preParams.compLevel     = apvts.getRawParameterValue(ParamIDs::compLevel)->load();
     preParams.compSnappy    = apvts.getRawParameterValue(ParamIDs::compSnappy)->load() > 0.5f;
+    preParams.compAttackMs  = apvts.getRawParameterValue(ParamIDs::compAttack)->load();
+    preParams.compReleaseMs = apvts.getRawParameterValue(ParamIDs::compRelease)->load();
+    preParams.compMixPct    = apvts.getRawParameterValue(ParamIDs::compMix)->load();
 
     preParams.tsOn          = apvts.getRawParameterValue(ParamIDs::tsEnabled)->load() > 0.5f;
     preParams.tsDrive       = apvts.getRawParameterValue(ParamIDs::tsDrive)->load();
@@ -177,11 +182,13 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     preParams.precBright    = apvts.getRawParameterValue(ParamIDs::precBright)->load();
     preParams.precVolume    = apvts.getRawParameterValue(ParamIDs::precVolume)->load();
     preParams.precAttack    = (int)apvts.getRawParameterValue(ParamIDs::precAttack)->load();
+    preParams.precMid       = apvts.getRawParameterValue(ParamIDs::precMid)->load();
 
     preParams.klonOn        = apvts.getRawParameterValue(ParamIDs::klonEnabled)->load() > 0.5f;
     preParams.klonGain      = apvts.getRawParameterValue(ParamIDs::klonGain)->load();
     preParams.klonTreble    = apvts.getRawParameterValue(ParamIDs::klonTreble)->load();
     preParams.klonOutput    = apvts.getRawParameterValue(ParamIDs::klonOutput)->load();
+    preParams.klonBass      = apvts.getRawParameterValue(ParamIDs::klonBass)->load();
 
     preFxEngine.process(buffer, preParams);
 
@@ -267,6 +274,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.delayMod      = apvts.getRawParameterValue(ParamIDs::delayMod)->load();
     postParams.delayMix      = apvts.getRawParameterValue(ParamIDs::delayMix)->load();
     postParams.delayPingPong = apvts.getRawParameterValue(ParamIDs::delayPingPong)->load() > 0.5f;
+    postParams.delayDucking  = apvts.getRawParameterValue(ParamIDs::delayDucking)->load();
 
     postParams.reverbOn         = apvts.getRawParameterValue(ParamIDs::reverbEnabled)->load() > 0.5f;
     postParams.reverbType       = (int)apvts.getRawParameterValue(ParamIDs::reverbType)->load();
@@ -275,6 +283,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.reverbDamping    = apvts.getRawParameterValue(ParamIDs::reverbDamping)->load();
     postParams.reverbMod        = apvts.getRawParameterValue(ParamIDs::reverbMod)->load();
     postParams.reverbMix        = apvts.getRawParameterValue(ParamIDs::reverbMix)->load();
+    postParams.reverbShimmer    = apvts.getRawParameterValue(ParamIDs::reverbShimmer)->load();
 
     postParams.chorusOn    = apvts.getRawParameterValue(ParamIDs::chorusEnabled)->load() > 0.5f;
     postParams.chorusMode  = (int)apvts.getRawParameterValue(ParamIDs::chorusMode)->load();
@@ -282,12 +291,20 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.chorusDepth = apvts.getRawParameterValue(ParamIDs::chorusDepth)->load();
     postParams.chorusTone  = apvts.getRawParameterValue(ParamIDs::chorusTone)->load();
     postParams.chorusMix   = apvts.getRawParameterValue(ParamIDs::chorusMix)->load();
+    postParams.chorusWidth = apvts.getRawParameterValue(ParamIDs::chorusWidth)->load();
 
     postParams.doublerOn       = apvts.getRawParameterValue(ParamIDs::doublerEnabled)->load() > 0.5f;
     postParams.doublerSpreadMs = apvts.getRawParameterValue(ParamIDs::doublerSpread)->load();
     postFxEngine.process(buffer, postParams);
 
     // 6. Output Gain
+    if (autoMatchScratchBuffer.getNumChannels() > 0 && autoMatchScratchBuffer.getNumSamples() > 0)
+    {
+        const int copyN = juce::jmin(numSamples, autoMatchScratchBuffer.getNumSamples());
+        for (int ch = 0; ch < juce::jmin(numChannels, autoMatchScratchBuffer.getNumChannels()); ++ch)
+            autoMatchScratchBuffer.copyFrom(ch, 0, buffer, ch, 0, copyN);
+    }
+
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
 
@@ -297,6 +314,22 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
             peakOut = juce::jmax(peakOut, buffer.getMagnitude(1, 0, numSamples));
         float prevOut = outputLevel.load(std::memory_order_relaxed);
         outputLevel.store(peakOut > prevOut ? peakOut : prevOut * 0.88f, std::memory_order_relaxed);
+    }
+}
+
+
+void RioaudioProcessor::applyAutoMatchEq()
+{
+    auto suggested = GraphicEqEngine::computeGuitarBalanceCurve(autoMatchScratchBuffer, currentSampleRate);
+    const juce::String* eqBandIds[9] = {
+        &ParamIDs::eqBand0, &ParamIDs::eqBand1, &ParamIDs::eqBand2,
+        &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
+        &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
+    };
+    for (int b = 0; b < 9; ++b)
+    {
+        if (auto* p = apvts.getParameter(*eqBandIds[b]))
+            p->setValueNotifyingHost(p->convertTo0to1(suggested[(size_t)b]));
     }
 }
 

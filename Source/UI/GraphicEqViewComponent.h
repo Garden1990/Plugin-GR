@@ -8,6 +8,8 @@ class GraphicEqViewComponent : public juce::Component,
                                private juce::AudioProcessorValueTreeState::Listener
 {
 public:
+    std::function<void()> onAutoMatchRequested;
+
     explicit GraphicEqViewComponent(juce::AudioProcessorValueTreeState& state,
                                     std::function<void(const juce::String&)> onHover = nullptr)
         : apvts(state), hoverCallback(std::move(onHover))
@@ -24,7 +26,6 @@ public:
         for (int i = 0; i < 9; ++i)
             apvts.addParameterListener(*ids[i], this);
 
-        // HPF Knob (izquierda estilo Nolly)
         hpfSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         hpfSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         hpfSlider.setScrollWheelEnabled(true);
@@ -37,7 +38,6 @@ public:
         hpfHeaderLabel.setColour(juce::Label::textColourId, juce::Colour(0xff1e293b));
         addAndMakeVisible(hpfHeaderLabel);
 
-        // LPF Knob (derecha estilo Nolly)
         lpfSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         lpfSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         lpfSlider.setScrollWheelEnabled(true);
@@ -50,7 +50,6 @@ public:
         lpfHeaderLabel.setColour(juce::Label::textColourId, juce::Colour(0xff1e293b));
         addAndMakeVisible(lpfHeaderLabel);
 
-        // Toggle POWER + Boton FLAT RESET
         powerBtn.setButtonText("POWER");
         powerBtn.setClickingTogglesState(true);
         powerBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e293b));
@@ -58,6 +57,16 @@ public:
         powerBtn.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffcbd5e1));
         powerBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
         addAndMakeVisible(powerBtn);
+
+        autoMatchBtn.setButtonText("AUTO-MATCH");
+        autoMatchBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff0284c7));
+        autoMatchBtn.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
+        autoMatchBtn.onClick = [this]
+        {
+            if (onAutoMatchRequested)
+                onAutoMatchRequested();
+        };
+        addAndMakeVisible(autoMatchBtn);
 
         flatBtn.setButtonText("FLAT");
         flatBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e293b));
@@ -131,7 +140,6 @@ public:
         const float s = w / 1060.0f;
         const bool isOn = powerBtn.getToggleState();
 
-        // 1. Chasis metalico cepillado superior (estilo rack/pedal boutique Nolly)
         auto chassis = getChassisRect();
         g.setColour(juce::Colours::black.withAlpha(0.68f));
         g.fillRoundedRectangle(chassis.translated(0.0f, 6.0f * s), 12.0f * s);
@@ -142,7 +150,6 @@ public:
         g.setGradientFill(metalGrad);
         g.fillRoundedRectangle(chassis, 12.0f * s);
 
-        // Textura cepillada horizontal sutil
         g.saveState();
         juce::Path clip;
         clip.addRoundedRectangle(chassis, 12.0f * s);
@@ -155,7 +162,6 @@ public:
         g.setColour(juce::Colours::white.withAlpha(0.65f));
         g.drawRoundedRectangle(chassis.reduced(1.0f), 12.0f * s, 1.5f * s);
 
-        // Tornillos en las esquinas del chasis
         const float scrOff = 11.0f * s;
         const float scrR = 3.5f * s;
         SuiteLookAndFeel::drawScrew(g, chassis.getX() + scrOff,     chassis.getY() + scrOff,     scrR);
@@ -163,7 +169,6 @@ public:
         SuiteLookAndFeel::drawScrew(g, chassis.getX() + scrOff,     chassis.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, chassis.getRight() - scrOff, chassis.getBottom() - scrOff, scrR);
 
-        // LED indicador de encendido del EQ (derecha bajo LPF, estilo Nolly)
         const float ledCx = lpfSlider.getBounds().toFloat().getCentreX();
         const float ledCy = powerBtn.getBounds().toFloat().getCentreY();
         SuiteLookAndFeel::drawHardwareLed(g, ledCx, ledCy, 5.5f * s, isOn, juce::Colour(0xffa855f7));
@@ -174,7 +179,6 @@ public:
             g.fillRoundedRectangle(chassis, 12.0f * s);
         }
 
-        // 2. Grafica visual de curva EQ en tiempo real en la parte inferior
         drawResponseGraph(g, getGraphRect(), isOn, s);
     }
 
@@ -186,23 +190,22 @@ public:
         auto chassis = getChassisRect().toNearestInt();
         auto inner = chassis.reduced(S(24.0f), S(14.0f));
 
-        // Columna izquierda: HPF + POWER
-        auto leftCol = inner.removeFromLeft(S(136.0f));
+        auto leftCol = inner.removeFromLeft(S(142.0f));
         hpfHeaderLabel.setFont(juce::FontOptions(juce::jlimit(9.5f, 15.0f, 11.5f * s), juce::Font::bold));
         hpfHeaderLabel.setBounds(leftCol.removeFromTop(S(20.0f)));
-        hpfSlider.setBounds(leftCol.removeFromTop(S(96.0f)).withSizeKeepingCentre(S(84.0f), S(84.0f)));
-        leftCol.removeFromTop(S(10.0f));
+        hpfSlider.setBounds(leftCol.removeFromTop(S(92.0f)).withSizeKeepingCentre(S(82.0f), S(82.0f)));
+        leftCol.removeFromTop(S(8.0f));
         powerBtn.setBounds(leftCol.removeFromTop(S(26.0f)).reduced(S(18.0f), 0));
 
-        // Columna derecha: LPF + FLAT
-        auto rightCol = inner.removeFromRight(S(136.0f));
+        auto rightCol = inner.removeFromRight(S(142.0f));
         lpfHeaderLabel.setFont(juce::FontOptions(juce::jlimit(9.5f, 15.0f, 11.5f * s), juce::Font::bold));
         lpfHeaderLabel.setBounds(rightCol.removeFromTop(S(20.0f)));
-        lpfSlider.setBounds(rightCol.removeFromTop(S(96.0f)).withSizeKeepingCentre(S(84.0f), S(84.0f)));
-        rightCol.removeFromTop(S(10.0f));
-        flatBtn.setBounds(rightCol.removeFromTop(S(26.0f)).reduced(S(24.0f), 0));
+        lpfSlider.setBounds(rightCol.removeFromTop(S(92.0f)).withSizeKeepingCentre(S(82.0f), S(82.0f)));
+        rightCol.removeFromTop(S(8.0f));
+        auto btnsRow = rightCol.removeFromTop(S(26.0f));
+        flatBtn.setBounds(btnsRow.removeFromLeft(btnsRow.getWidth() / 2).reduced(S(4.0f), 0));
+        autoMatchBtn.setBounds(btnsRow.reduced(S(4.0f), 0));
 
-        // 9 Faders centrales
         auto fadersArea = inner.reduced(S(12.0f), 0);
         const int colW = fadersArea.getWidth() / 9;
         const float dbFont = juce::jlimit(8.5f, 14.0f, 10.5f * s);
@@ -273,7 +276,6 @@ private:
 
     void drawResponseGraph(juce::Graphics& g, juce::Rectangle<float> box, bool isOn, float s)
     {
-        // Panel oscuro de analisis de curva abajo
         juce::ColourGradient bg(juce::Colour(0xff0b0f19).withAlpha(0.92f), box.getX(), box.getY(),
                                 juce::Colour(0xff131a29).withAlpha(0.95f), box.getX(), box.getBottom(), false);
         g.setGradientFill(bg);
@@ -287,7 +289,6 @@ private:
         const float padB = 24.0f * s;
         auto plot = box.withTrimmedLeft(padL).withTrimmedRight(padR).withTrimmedTop(padT).withTrimmedBottom(padB);
 
-        // Rejilla de dB (+12, +6, 0, -6, -12 dB)
         const float dbLevels[5] = { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f };
         g.setFont(juce::FontOptions(juce::jlimit(8.5f, 13.0f, 10.0f * s), juce::Font::bold));
         for (int i = 0; i < 5; ++i)
@@ -304,7 +305,6 @@ private:
                        juce::Justification::centredRight);
         }
 
-        // Lineas verticales logaritmicas de referencia (50Hz, 100Hz, 250Hz, 500Hz, 1k, 2k, 5k, 10k, 16k)
         const float refFreqs[9] = { 50.0f, 100.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 16000.0f };
         const char* refNames[9] = { "50", "100", "250", "500", "1k", "2k", "5k", "10k", "16k" };
         const float minLog = std::log10(20.0f);
@@ -322,7 +322,6 @@ private:
                        juce::Justification::centred);
         }
 
-        // Construir curva de respuesta en tiempo real
         GraphicEqEngine::Params eqP;
         eqP.enabled = isOn;
         eqP.hpfHz = (float)hpfSlider.getValue();
@@ -371,7 +370,6 @@ private:
         g.setColour(curveCol);
         g.strokePath(curvePath, juce::PathStrokeType(2.2f * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Puntos nodales en las 9 frecuencias del EQ sobre la grafica
         for (int b = 0; b < 9; ++b)
         {
             const float f0 = GraphicEqEngine::bandFreqs[b];
@@ -409,10 +407,11 @@ private:
             hoverBinders.push_back(std::move(b));
         };
 
-        bind(hpfSlider, "HPF (High-Pass Filter): Recorta frecuencias subgraves por debajo del punto elegido.");
-        bind(lpfSlider, "LPF (Low-Pass Filter): Suaviza agudos extremos y fizz por encima de la frecuencia elegida.");
-        bind(powerBtn,  "POWER: Activa o desactiva el modulo de ecualizador grafico de 9 bandas.");
-        bind(flatBtn,   "FLAT: Devuelve todas las bandas a 0.0 dB y deja HPF/LPF en OFF.");
+        bind(hpfSlider,    "HPF (High-Pass Filter): Recorta frecuencias subgraves por debajo del punto elegido.");
+        bind(lpfSlider,    "LPF (Low-Pass Filter): Suaviza agudos extremos y fizz por encima de la frecuencia elegida.");
+        bind(powerBtn,     "POWER: Activa o desactiva el modulo de ecualizador grafico de 9 bandas.");
+        bind(autoMatchBtn, "AUTO-MATCH: Calcula y aplica una curva equilibrada de guitarra en mezcla a partir del audio actual.");
+        bind(flatBtn,      "FLAT: Devuelve todas las bandas a 0.0 dB y deja HPF/LPF en OFF.");
 
         const char* bandTips[9] = {
             "75 Hz: Subgraves y cuerpo profundo de la guitarra o bajo.",
@@ -435,7 +434,7 @@ private:
 
     juce::Slider hpfSlider, lpfSlider;
     juce::Label hpfHeaderLabel, lpfHeaderLabel;
-    juce::TextButton powerBtn, flatBtn;
+    juce::TextButton powerBtn, autoMatchBtn, flatBtn;
 
     juce::Slider bandSliders[9];
     juce::Label dbLabels[9];
