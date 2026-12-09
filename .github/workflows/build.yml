@@ -1,4 +1,4 @@
-name: Build GardenAmpSuite (VST3 & Standalone)
+name: Build Rioaudio (VST3 & Standalone ASIO)
 
 on:
   push:
@@ -16,6 +16,9 @@ jobs:
       - name: Clone JUCE
         run: git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git JUCE
 
+      - name: Clone Steinberg ASIO SDK
+        run: git clone --depth 1 https://github.com/steinbergmedia/asiosdk.git ASIOSDK
+
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
@@ -29,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          $artefactsRoot = "build/GardenAmpSuite_artefacts"
+          $artefactsRoot = "build/Rioaudio_artefacts"
           if (Test-Path "$artefactsRoot/Release/VST3") {
             Copy-Item -Path "$artefactsRoot/Release/VST3/*" -Destination "dist/" -Recurse -Force
           } elseif (Test-Path "$artefactsRoot/VST3") {
@@ -43,11 +46,11 @@ jobs:
           } elseif (Test-Path "$artefactsRoot/Standalone") {
             Copy-Item -Path "$artefactsRoot/Standalone/*" -Destination "dist/" -Recurse -Force
           } else {
-            Get-ChildItem -Path $artefactsRoot -Filter "*Standalone*.exe" -Recurse | Copy-Item -Destination "dist/" -Force
+            Get-ChildItem -Path $artefactsRoot -Filter "*Rioaudio*.exe" -Recurse | Copy-Item -Destination "dist/" -Force
           }
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GardenAmpSuite-Windows-x64
+          name: Rioaudio-Windows-x64
           path: dist/
