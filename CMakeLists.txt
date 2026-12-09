@@ -41,6 +41,18 @@ target_sources(Rioaudio
         Source/UI/GraphicEqViewComponent.h
         Source/UI/PostFxViewComponent.h
         Source/UI/TunerComponent.h
+        Source/DSP/RioExactZeroInitHelper.h
+        Source/IR/RioIrCatalogManager.cpp
+        Source/IR/RioIrCatalogManager.h
+        Source/UI/RioAmpContrastHelper.h
+        Source/UI/RioEq9BandInteractive.cpp
+        Source/UI/RioEq9BandInteractive.h
+        Source/UI/RioModernLookAndFeel.cpp
+        Source/UI/RioModernLookAndFeel.h
+        Source/UI/RioPedalsModernLayout.cpp
+        Source/UI/RioPedalsModernLayout.h
+        Source/UI/RioTopBarAndSections.cpp
+        Source/UI/RioTopBarAndSections.h
 )
 
 target_compile_definitions(Rioaudio
