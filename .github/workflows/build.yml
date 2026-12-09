@@ -1,4 +1,4 @@
-name: Build Rioaudio (VST3 & Standalone ASIO)
+name: Build Rioaudio (VST3 & Standalone)
 
 on:
   push:
@@ -15,9 +15,6 @@ jobs:
 
       - name: Clone JUCE
         run: git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git JUCE
-
-      - name: Clone Steinberg ASIO SDK
-        run: git clone --depth 1 https://github.com/steinbergmedia/asiosdk.git ASIOSDK
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
