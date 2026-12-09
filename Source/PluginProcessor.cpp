@@ -66,19 +66,25 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
 
-    // 2. Motor de los 9 Amplificadores + Amp Bypass
+    // 2. Motor de los 9 Amplificadores + Oversampling (2x / 4x / 8x) + Controles extra
+    const int osChoice = (int)apvts.getRawParameterValue(ParamIDs::oversampleMode)->load();
+    const int osOrder  = juce::jlimit(1, 3, osChoice + 1);
+
     AmpEngine::Params ampParams;
-    ampParams.bypass   = apvts.getRawParameterValue(ParamIDs::ampBypass)->load() > 0.5f;
-    ampParams.model    = (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load();
-    ampParams.gain     = apvts.getRawParameterValue(ParamIDs::ampGain)->load();
-    ampParams.bass     = apvts.getRawParameterValue(ParamIDs::ampBass)->load();
-    ampParams.mid      = apvts.getRawParameterValue(ParamIDs::ampMid)->load();
-    ampParams.treble   = apvts.getRawParameterValue(ParamIDs::ampTreble)->load();
-    ampParams.presence = apvts.getRawParameterValue(ParamIDs::ampPresence)->load();
-    ampParams.depth    = apvts.getRawParameterValue(ParamIDs::ampDepth)->load();
-    ampParams.master   = apvts.getRawParameterValue(ParamIDs::ampMaster)->load();
-    ampParams.switch1  = apvts.getRawParameterValue(ParamIDs::ampSwitch1)->load() > 0.5f;
-    ampParams.switch2  = apvts.getRawParameterValue(ParamIDs::ampSwitch2)->load() > 0.5f;
+    ampParams.bypass          = apvts.getRawParameterValue(ParamIDs::ampBypass)->load() > 0.5f;
+    ampParams.oversampleOrder = osOrder;
+    ampParams.model           = (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load();
+    ampParams.gain            = apvts.getRawParameterValue(ParamIDs::ampGain)->load();
+    ampParams.bass            = apvts.getRawParameterValue(ParamIDs::ampBass)->load();
+    ampParams.mid             = apvts.getRawParameterValue(ParamIDs::ampMid)->load();
+    ampParams.treble          = apvts.getRawParameterValue(ParamIDs::ampTreble)->load();
+    ampParams.presence        = apvts.getRawParameterValue(ParamIDs::ampPresence)->load();
+    ampParams.depth           = apvts.getRawParameterValue(ParamIDs::ampDepth)->load();
+    ampParams.master          = apvts.getRawParameterValue(ParamIDs::ampMaster)->load();
+    ampParams.switch1         = apvts.getRawParameterValue(ParamIDs::ampSwitch1)->load() > 0.5f;
+    ampParams.switch2         = apvts.getRawParameterValue(ParamIDs::ampSwitch2)->load() > 0.5f;
+    ampParams.extra1          = apvts.getRawParameterValue(ParamIDs::ampExtra1)->load();
+    ampParams.extra2          = apvts.getRawParameterValue(ParamIDs::ampExtra2)->load();
 
     ampEngine.process(buffer, ampParams);
 

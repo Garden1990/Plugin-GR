@@ -11,9 +11,11 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     auto tenRange = juce::NormalisableRange<float>(0.0f, 10.0f, 0.05f);
     auto eqRange  = juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f);
 
-    // Global & Gate
+    // Global & Oversampling & Gate
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::inputGain, "Input", dbRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::outputGain, "Output", dbRange, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::oversampleMode, "Oversampling",
+        juce::StringArray{ "2x", "4x", "8x" }, 0));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::gateEnabled, "Gate On", true));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::gateThreshold, "Gate Thresh",
         juce::NormalisableRange<float>(-90.0f, -10.0f, 0.5f), -65.0f));
@@ -43,7 +45,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonTreble, "Klon Treble", tenRange, 5.5f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonOutput, "Klon Output", tenRange, 6.5f));
 
-    // 9 Amplificadores + Bypass
+    // 9 Amplificadores + Bypass + Controles planos por defecto (5.0f)
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::ampBypass, "Amp Bypass", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::ampModel, "Amp Model",
         juce::StringArray{
@@ -57,15 +59,17 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
             "PRS Archon",
             "Ampeg SVT Bass"
         }, 3));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampGain, "Gain", tenRange, 5.5f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampGain, "Gain", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampBass, "Bass", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampMid, "Mid", tenRange, 5.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampTreble, "Treble", tenRange, 5.5f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampTreble, "Treble", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampPresence, "Presence", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampDepth, "Depth", tenRange, 5.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampMaster, "Master", tenRange, 5.5f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampMaster, "Master", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::ampSwitch1, "Amp Switch 1", false));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::ampSwitch2, "Amp Switch 2", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra1, "Amp Extra 1", tenRange, 5.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra2, "Amp Extra 2", tenRange, 5.0f));
 
     // Doble Cargador IR
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irAEnabled, "IR A On", true));

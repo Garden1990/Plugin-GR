@@ -17,17 +17,24 @@ private:
     void setActiveTab(int index);
     void refreshIRDropdowns();
     void openAudioSettingsIfStandalone();
+    void installGlobalHoverHelp();
+    void setHoverDescription(const juce::String& text);
 
     RioaudioProcessor& processor;
     SuiteLookAndFeel lnf;
-    int activeTab = 1; // Arranca directamente en los 9 Amplificadores
+    int activeTab = 1;
+
+    static constexpr int baseWidth  = 1060;
+    static constexpr int baseHeight = 660;
 
     juce::TextButton tabButtons[5];
     juce::Slider inputSlider, outputSlider;
     juce::Label inputLabel, outputLabel;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt;
+    juce::Label osLabel;
+    juce::ComboBox osCombo;
 
-    // Vista 2: Amplificadores
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt, osAtt;
+
     AmpViewComponent ampView;
 
     // Vista 3: Cargador Doble de IRs
@@ -49,7 +56,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> irALevelAtt, irAPanAtt, irBLevelAtt, irBPanAtt;
     std::unique_ptr<juce::FileChooser> folderChooser;
 
-    juce::TextButton audioSettingsBtn { "Audio / ASIO Settings" };
+    juce::TextButton audioSettingsBtn { "Audio Settings" };
+    juce::Label helpDescriptionLabel;
+    std::unique_ptr<juce::ResizableCornerComponent> resizerCorner;
+    juce::ComponentBoundsConstrainer boundsConstrainer;
+
+    std::vector<std::unique_ptr<HoverHelpBinder>> helpBinders;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioEditor)
 };

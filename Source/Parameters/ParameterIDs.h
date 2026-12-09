@@ -6,6 +6,7 @@ namespace ParamIDs
     // Global & Gate
     inline const juce::String inputGain      { "inputGain" };
     inline const juce::String outputGain     { "outputGain" };
+    inline const juce::String oversampleMode { "oversampleMode" }; // 0=2x, 1=4x, 2=8x
     inline const juce::String gateEnabled    { "gateEnabled" };
     inline const juce::String gateThreshold  { "gateThreshold" };
     inline const juce::String gateRelease    { "gateRelease" };
@@ -35,7 +36,7 @@ namespace ParamIDs
     inline const juce::String klonTreble     { "klonTreble" };
     inline const juce::String klonOutput     { "klonOutput" };
 
-    // Amplificador (9 modelos + Bypass)
+    // Amplificador (9 modelos + Bypass + Controles extra)
     inline const juce::String ampBypass      { "ampBypass" };
     inline const juce::String ampModel       { "ampModel" }; // 0..8
     inline const juce::String ampGain        { "ampGain" };
@@ -47,6 +48,8 @@ namespace ParamIDs
     inline const juce::String ampMaster      { "ampMaster" };
     inline const juce::String ampSwitch1     { "ampSwitch1" };
     inline const juce::String ampSwitch2     { "ampSwitch2" };
+    inline const juce::String ampExtra1      { "ampExtra1" }; // Control extra 1 (0..10)
+    inline const juce::String ampExtra2      { "ampExtra2" }; // Control extra 2 (0..10)
 
     // Cargador Doble de IRs
     inline const juce::String irAEnabled     { "irAEnabled" };
