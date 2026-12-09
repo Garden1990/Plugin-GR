@@ -29,6 +29,7 @@ RioaudioProcessor::RioaudioProcessor()
 
     presetsFolder = docsDir.getChildFile("Rioaudio_Presets");
     presetsFolder.createDirectory();
+    ensureFactoryPresetsInstalled();
 
     rescanIRFolder();
 }
@@ -354,12 +355,62 @@ void RioaudioProcessor::rescanIRFolder()
     }
 }
 
+juce::File RioaudioProcessor::findBundledPresetsFolder() const
+{
+    auto exeFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    juce::File searchDir = exeFile.getParentDirectory();
+
+    for (int up = 0; up < 7 && searchDir.isDirectory(); ++up)
+    {
+        juce::File candidate = searchDir.getChildFile("Presets");
+        if (candidate.isDirectory())
+            return candidate;
+
+        juce::File resourcesSub = searchDir.getChildFile("Resources").getChildFile("Presets");
+        if (resourcesSub.isDirectory())
+            return resourcesSub;
+
+        searchDir = searchDir.getParentDirectory();
+    }
+
+    return {};
+}
+
+void RioaudioProcessor::ensureFactoryPresetsInstalled()
+{
+    const bool alreadyInstalled = appProperties->getBoolValue("factoryPresetsV070Installed", false);
+    if (alreadyInstalled && presetsFolder.findChildFiles(juce::File::findFiles, true, "*.rio").size() > 0)
+        return;
+
+    juce::File bundledDir = findBundledPresetsFolder();
+    if (bundledDir.isDirectory())
+    {
+        auto bundledFiles = bundledDir.findChildFiles(juce::File::findFiles, true, "*.rio");
+        for (const auto& srcFile : bundledFiles)
+        {
+            juce::String relPath = srcFile.getRelativePathFrom(bundledDir);
+            juce::File destFile = presetsFolder.getChildFile(relPath);
+            destFile.getParentDirectory().createDirectory();
+            if (!destFile.existsAsFile())
+                srcFile.copyFileTo(destFile);
+        }
+    }
+
+    // Asegurar que existan las subcarpetas de estilos aunque se ejecute el binario aislado
+    const char* folders[] = { "Cleans", "Crunch", "Rock", "Metal", "Bass" };
+    for (auto* folderName : folders)
+        presetsFolder.getChildFile(folderName).createDirectory();
+
+    appProperties->setValue("factoryPresetsV070Installed", true);
+    appProperties->saveIfNeeded();
+}
+
 juce::Array<juce::File> RioaudioProcessor::getAvailablePresets() const
 {
     juce::Array<juce::File> files;
     if (presetsFolder.isDirectory())
     {
-        files = presetsFolder.findChildFiles(juce::File::findFiles, false, "*.rio");
+        files = presetsFolder.findChildFiles(juce::File::findFiles, true, "*.rio");
         files.sort();
     }
     return files;

@@ -53,6 +53,7 @@ public:
     // Presets
     juce::File getPresetsFolder() const { return presetsFolder; }
     juce::Array<juce::File> getAvailablePresets() const;
+    void ensureFactoryPresetsInstalled();
     void savePresetToFile(const juce::File& file);
     void loadPresetFromFile(const juce::File& file);
     void deletePresetFile(const juce::File& file);
@@ -76,9 +77,11 @@ private:
     GraphicEqEngine eqEngine;
     PostEffectsEngine postFxEngine;
 
+    juce::File findBundledPresetsFolder() const;
+
     juce::File irFolder;
     juce::File presetsFolder;
-    juce::String currentPresetName { "Default Crunch" };
+    juce::String currentPresetName { "01 - BE-100 Rock Anthem" };
     juce::Array<juce::File> availableIRFiles;
     std::unique_ptr<juce::PropertiesFile> appProperties;
 

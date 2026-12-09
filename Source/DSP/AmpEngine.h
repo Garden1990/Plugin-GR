@@ -49,7 +49,20 @@ public:
         rebuildOversampler(1);
 
         gainSmoothed.reset(baseSampleRate, 0.015);
+        bassSmoothed.reset(baseSampleRate, 0.020);
+        midSmoothed.reset(baseSampleRate, 0.020);
+        trebleSmoothed.reset(baseSampleRate, 0.020);
+        presenceSmoothed.reset(baseSampleRate, 0.020);
+        depthSmoothed.reset(baseSampleRate, 0.020);
         masterSmoothed.reset(baseSampleRate, 0.015);
+        extra1Smoothed.reset(baseSampleRate, 0.020);
+        extra2Smoothed.reset(baseSampleRate, 0.020);
+
+        sagEnv[0] = 0.0f;
+        sagEnv[1] = 0.0f;
+        lastModel = -1;
+        lastSw1 = false;
+        lastSw2 = false;
     }
 
     void reset()
@@ -57,6 +70,9 @@ public:
         for (int i = 0; i < 3; ++i)
             if (oversamplers[i] != nullptr)
                 oversamplers[i]->reset();
+
+        sagEnv[0] = 0.0f;
+        sagEnv[1] = 0.0f;
     }
 
     void process(juce::AudioBuffer<float>& buffer, const Params& p)
@@ -75,20 +91,43 @@ public:
             rebuildOversampler(order);
 
         const double activeOsRate = baseSampleRate * (double)(1 << order);
-        updateVoicingAndEQ(p, activeOsRate);
 
         gainSmoothed.setTargetValue(p.gain / 10.0f);
+        bassSmoothed.setTargetValue(p.bass);
+        midSmoothed.setTargetValue(p.mid);
+        trebleSmoothed.setTargetValue(p.treble);
+        presenceSmoothed.setTargetValue(p.presence);
+        depthSmoothed.setTargetValue(p.depth);
         masterSmoothed.setTargetValue(p.master / 10.0f);
+        extra1Smoothed.setTargetValue(p.extra1);
+        extra2Smoothed.setTargetValue(p.extra2);
+
+        const float smBass     = bassSmoothed.skip(numSamples);
+        const float smMid      = midSmoothed.skip(numSamples);
+        const float smTreble   = trebleSmoothed.skip(numSamples);
+        const float smPresence = presenceSmoothed.skip(numSamples);
+        const float smDepth    = depthSmoothed.skip(numSamples);
+        const float smExtra1   = extra1Smoothed.skip(numSamples);
+        const float smExtra2   = extra2Smoothed.skip(numSamples);
+
+        updateVoicingAndEQ(p.model, p.switch1, p.switch2,
+                           smBass, smMid, smTreble, smPresence, smDepth,
+                           smExtra1, smExtra2, activeOsRate);
 
         juce::dsp::AudioBlock<float> inputBlock(buffer);
         auto osBlock = oversamplers[idx]->processSamplesUp(inputBlock);
         const size_t osSamples = osBlock.getNumSamples();
 
-        const Voicing v = getVoicingForModel(p.model, p.switch1, p.switch2, p.extra1, p.extra2);
+        const Voicing v = getVoicingForModel(p.model, p.switch1, p.switch2, smExtra1, smExtra2);
+
+        // Coeficientes de envolvente de sag/compresion de etapa a tasa sobremuestreada
+        const float sagAttackCoeff  = 1.0f - std::exp(-1.0f / (float)(activeOsRate * 0.008));
+        const float sagReleaseCoeff = 1.0f - std::exp(-1.0f / (float)(activeOsRate * 0.085));
 
         for (int ch = 0; ch < chCount; ++ch)
         {
             float* data = osBlock.getChannelPointer((size_t)ch);
+            float env = sagEnv[ch];
 
             for (size_t i = 0; i < osSamples; ++i)
             {
@@ -121,8 +160,17 @@ public:
                 x = midPeak[ch].processSample(x);
                 x = highShelf[ch].processSample(x);
 
-                const float pwrDrive = v.powerDrive * (0.4f + 1.4f * currentMasterNorm);
-                x = powerAmpSaturation(x * pwrDrive, v.powerComp);
+                // Seguimiento dinamico de nivel para compresion/sag de etapa de potencia
+                const float absX = std::abs(x);
+                const float coeff = (absX > env) ? sagAttackCoeff : sagReleaseCoeff;
+                env += coeff * (absX - env);
+
+                const float dynBoost = juce::jlimit(0.0f, 0.35f, env * 0.45f) * (0.35f + 0.65f * currentMasterNorm);
+                const float effectiveComp = juce::jlimit(0.05f, 0.75f, v.powerComp + dynBoost);
+                const float sagAtten = 1.0f / (1.0f + dynBoost * 0.55f);
+
+                const float pwrDrive = v.powerDrive * (0.42f + 1.38f * currentMasterNorm);
+                x = powerAmpSaturation(x * pwrDrive, effectiveComp) * sagAtten;
                 x = depthFilter[ch].processSample(x);
                 x = presenceFilter[ch].processSample(x);
 
@@ -131,6 +179,8 @@ public:
 
                 data[i] = x * v.outputTrim * (0.35f + 0.95f * currentMasterNorm);
             }
+
+            sagEnv[ch] = env;
         }
 
         oversamplers[idx]->processSamplesDown(inputBlock);
@@ -174,6 +224,7 @@ private:
 
         float powerDrive = 1.4f;
         float powerComp = 0.25f;
+        float cabLpfHz = 11500.0f;
         float outputTrim = 0.55f;
     };
 
@@ -190,56 +241,64 @@ private:
                 v.numStages = 2; v.stage1Drive = 1.35f; v.stage2Drive = sw2 ? 1.85f : 1.25f;
                 v.asym1 = 0.06f; v.asym2 = -0.06f; v.interHpf1Hz = 50.0f;
                 v.bassHz = 95.0f; v.midHz = 520.0f; v.midQ = 0.8f; v.trebleHz = 3400.0f;
-                v.midScoopBaseDb = -3.0f; v.powerDrive = 1.15f + e2 * 0.25f; v.powerComp = 0.15f; v.outputTrim = 0.72f;
+                v.midScoopBaseDb = -3.0f; v.powerDrive = 1.15f + e2 * 0.25f; v.powerComp = 0.15f;
+                v.cabLpfHz = 12500.0f; v.outputTrim = 0.72f;
                 break;
             case VoxAC30:
                 v.preHpfHz = 65.0f; v.preShelfHz = 2200.0f; v.preShelfDb = 3.5f + e1 * 2.0f;
                 v.numStages = 2; v.stage1Drive = 1.85f; v.stage2Drive = sw2 ? 2.65f : 2.05f;
                 v.asym1 = 0.14f; v.asym2 = -0.10f; v.interHpf1Hz = 85.0f;
                 v.bassHz = 115.0f; v.midHz = 950.0f; v.midQ = 1.0f; v.trebleHz = 3100.0f;
-                v.midScoopBaseDb = 1.5f; v.powerDrive = 1.55f; v.powerComp = 0.35f + e2 * 0.15f; v.outputTrim = 0.60f;
+                v.midScoopBaseDb = 1.5f; v.powerDrive = 1.55f; v.powerComp = 0.35f + e2 * 0.15f;
+                v.cabLpfHz = 10500.0f; v.outputTrim = 0.60f;
                 break;
             case MesaLoneStar:
                 v.preHpfHz = 55.0f; v.preShelfHz = 1800.0f; v.preShelfDb = (sw1 ? 3.5f : 1.5f) + e1 * 1.5f;
                 v.numStages = 3; v.stage1Drive = 1.9f; v.stage2Drive = 2.1f; v.stage3Drive = sw2 ? 2.4f : 1.55f;
                 v.asym1 = 0.12f; v.asym2 = -0.14f; v.asym3 = 0.10f; v.interHpf1Hz = 75.0f; v.interHpf2Hz = 95.0f;
                 v.bassHz = 105.0f; v.midHz = 720.0f; v.midQ = 0.85f; v.trebleHz = 2700.0f;
-                v.midScoopBaseDb = 0.5f; v.powerDrive = 1.45f; v.powerComp = 0.30f + e2 * 0.12f; v.outputTrim = 0.56f;
+                v.midScoopBaseDb = 0.5f; v.powerDrive = 1.45f; v.powerComp = 0.30f + e2 * 0.12f;
+                v.cabLpfHz = 11000.0f; v.outputTrim = 0.56f;
                 break;
             case FriedmanBE100:
                 v.preHpfHz = (sw1 ? 115.0f : 78.0f) + e1 * 22.0f; v.preShelfHz = 1500.0f; v.preShelfDb = 3.2f;
                 v.numStages = 3; v.stage1Drive = 2.5f; v.stage2Drive = 2.9f; v.stage3Drive = sw2 ? 3.2f : 2.35f;
                 v.asym1 = 0.16f; v.asym2 = -0.18f; v.asym3 = 0.14f; v.interHpf1Hz = 105.0f; v.interHpf2Hz = 130.0f;
                 v.bassHz = 110.0f; v.midHz = 780.0f; v.midQ = 0.95f; v.trebleHz = 2600.0f;
-                v.midScoopBaseDb = 1.2f; v.powerDrive = 1.65f; v.powerComp = 0.32f + e2 * 0.12f; v.outputTrim = 0.48f;
+                v.midScoopBaseDb = 1.2f; v.powerDrive = 1.65f; v.powerComp = 0.32f + e2 * 0.12f;
+                v.cabLpfHz = 11500.0f; v.outputTrim = 0.48f;
                 break;
             case SoldanoSLO100:
                 v.preHpfHz = (sw1 ? 120.0f : 85.0f) + e1 * 20.0f; v.preShelfHz = 1650.0f; v.preShelfDb = 3.8f;
                 v.numStages = 3; v.stage1Drive = 2.8f; v.stage2Drive = 3.3f; v.stage3Drive = sw2 ? 3.6f : 2.85f;
                 v.asym1 = 0.18f; v.asym2 = -0.22f; v.asym3 = 0.20f; v.interHpf1Hz = 120.0f; v.interHpf2Hz = 150.0f;
                 v.bassHz = 100.0f; v.midHz = 820.0f; v.midQ = 0.9f; v.trebleHz = 2900.0f;
-                v.midScoopBaseDb = 0.8f; v.powerDrive = 1.60f; v.powerComp = 0.28f + e2 * 0.12f; v.outputTrim = 0.45f;
+                v.midScoopBaseDb = 0.8f; v.powerDrive = 1.60f; v.powerComp = 0.28f + e2 * 0.12f;
+                v.cabLpfHz = 12000.0f; v.outputTrim = 0.45f;
                 break;
             case DiezelVH4:
                 v.preHpfHz = (sw1 ? 135.0f : 95.0f) + e1 * 25.0f; v.preShelfHz = 1400.0f; v.preShelfDb = 3.5f;
                 v.numStages = 3; v.stage1Drive = 3.0f; v.stage2Drive = 3.6f; v.stage3Drive = sw2 ? 4.0f : 3.2f;
                 v.asym1 = 0.14f; v.asym2 = -0.16f; v.asym3 = 0.15f; v.interHpf1Hz = 135.0f; v.interHpf2Hz = 165.0f;
                 v.bassHz = 95.0f; v.midHz = 680.0f; v.midQ = 1.05f; v.trebleHz = 2750.0f;
-                v.midScoopBaseDb = -0.5f + e2 * 2.5f; v.powerDrive = 1.70f; v.powerComp = 0.22f; v.outputTrim = 0.43f;
+                v.midScoopBaseDb = -0.5f + e2 * 2.5f; v.powerDrive = 1.70f; v.powerComp = 0.22f;
+                v.cabLpfHz = 12200.0f; v.outputTrim = 0.43f;
                 break;
             case Peavey5150:
                 v.preHpfHz = (sw1 ? 130.0f : 90.0f) + e1 * 22.0f; v.preShelfHz = 1750.0f; v.preShelfDb = 4.2f;
                 v.numStages = 3; v.stage1Drive = 3.2f; v.stage2Drive = 3.8f; v.stage3Drive = sw2 ? 4.2f : 3.4f;
                 v.asym1 = 0.22f; v.asym2 = -0.24f; v.asym3 = 0.20f; v.interHpf1Hz = 130.0f; v.interHpf2Hz = 170.0f;
                 v.bassHz = 105.0f; v.midHz = 740.0f; v.midQ = 1.0f; v.trebleHz = 3000.0f;
-                v.midScoopBaseDb = -1.0f; v.powerDrive = 1.75f; v.powerComp = 0.25f + e2 * 0.12f; v.outputTrim = 0.42f;
+                v.midScoopBaseDb = -1.0f; v.powerDrive = 1.75f; v.powerComp = 0.25f + e2 * 0.12f;
+                v.cabLpfHz = 11800.0f; v.outputTrim = 0.42f;
                 break;
             case PRSArchon:
                 v.preHpfHz = (sw1 ? 145.0f : 105.0f) + e1 * 25.0f; v.preShelfHz = 1900.0f; v.preShelfDb = 4.0f;
                 v.numStages = 3; v.stage1Drive = 2.9f; v.stage2Drive = 3.5f; v.stage3Drive = sw2 ? 3.9f : 3.1f;
                 v.asym1 = 0.15f; v.asym2 = -0.17f; v.asym3 = 0.16f; v.interHpf1Hz = 140.0f; v.interHpf2Hz = 180.0f;
                 v.bassHz = 95.0f; v.midHz = 840.0f; v.midQ = 0.95f; v.trebleHz = 3100.0f;
-                v.midScoopBaseDb = 0.4f; v.powerDrive = 1.65f; v.powerComp = 0.22f + e2 * 0.12f; v.outputTrim = 0.44f;
+                v.midScoopBaseDb = 0.4f; v.powerDrive = 1.65f; v.powerComp = 0.22f + e2 * 0.12f;
+                v.cabLpfHz = 12500.0f; v.outputTrim = 0.44f;
                 break;
             case AmpegSVT:
             default:
@@ -247,7 +306,8 @@ private:
                 v.numStages = 2; v.stage1Drive = 1.65f; v.stage2Drive = 1.95f;
                 v.asym1 = 0.10f; v.asym2 = -0.12f; v.interHpf1Hz = 28.0f;
                 v.bassHz = 55.0f; v.midHz = 450.0f; v.midQ = 0.9f; v.trebleHz = 2400.0f;
-                v.midScoopBaseDb = sw2 ? -4.5f : 0.0f; v.powerDrive = 1.55f; v.powerComp = 0.32f + e2 * 0.15f; v.outputTrim = 0.65f;
+                v.midScoopBaseDb = sw2 ? -4.5f : 0.0f; v.powerDrive = 1.55f; v.powerComp = 0.32f + e2 * 0.15f;
+                v.cabLpfHz = 8500.0f; v.outputTrim = 0.65f;
                 break;
         }
         return v;
@@ -265,9 +325,12 @@ private:
         return std::tanh(x * k) / std::tanh(k);
     }
 
-    void updateVoicingAndEQ(const Params& p, double osRate)
+    void updateVoicingAndEQ(int model, bool sw1, bool sw2,
+                            float bassVal, float midVal, float trebleVal,
+                            float presenceVal, float depthVal,
+                            float extra1Val, float extra2Val, double osRate)
     {
-        const Voicing v = getVoicingForModel(p.model, p.switch1, p.switch2, p.extra1, p.extra2);
+        const Voicing v = getVoicingForModel(model, sw1, sw2, extra1Val, extra2Val);
 
         auto preHpfCoeffs   = juce::dsp::IIR::Coefficients<float>::makeHighPass(osRate, juce::jlimit(20.0f, 350.0f, v.preHpfHz), 0.707f);
         auto inter1Coeffs   = juce::dsp::IIR::Coefficients<float>::makeHighPass(osRate, juce::jlimit(20.0f, 400.0f, v.interHpf1Hz), 0.707f);
@@ -275,13 +338,13 @@ private:
         auto preEmphCoeffs  = juce::dsp::IIR::Coefficients<float>::makeHighShelf(osRate, v.preShelfHz, 0.707f,
                                 juce::Decibels::decibelsToGain(v.preShelfDb));
 
-        float bassDb   = (p.bass - 5.0f) * 2.4f + ((p.model == AmpegSVT && p.switch2) ? 4.5f : 0.0f);
-        float midDb    = (p.mid - 5.0f) * 2.2f + v.midScoopBaseDb;
-        float trebleDb = (p.treble - 5.0f) * 2.4f;
-        float presDb   = (p.model == VoxAC30)
-                         ? -(p.presence - 5.0f) * 2.0f
-                         : (p.presence - 5.0f) * 2.2f;
-        float depthDb  = (p.depth - 5.0f) * 2.2f;
+        float bassDb   = (bassVal - 5.0f) * 2.4f + ((model == AmpegSVT && sw2) ? 4.5f : 0.0f);
+        float midDb    = (midVal - 5.0f) * 2.2f + v.midScoopBaseDb;
+        float trebleDb = (trebleVal - 5.0f) * 2.4f;
+        float presDb   = (model == VoxAC30)
+                         ? -(presenceVal - 5.0f) * 2.0f
+                         : (presenceVal - 5.0f) * 2.2f;
+        float depthDb  = (depthVal - 5.0f) * 2.2f;
 
         auto bassCoeffs  = juce::dsp::IIR::Coefficients<float>::makeLowShelf(osRate, v.bassHz, 0.75f,
                                 juce::Decibels::decibelsToGain(bassDb));
@@ -291,10 +354,10 @@ private:
                                 juce::Decibels::decibelsToGain(trebleDb));
         auto presCoeffs  = juce::dsp::IIR::Coefficients<float>::makeHighShelf(osRate, 4200.0f, 0.707f,
                                 juce::Decibels::decibelsToGain(presDb));
-        auto depthCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(osRate, (p.model == AmpegSVT) ? 65.0f : 95.0f, 0.75f,
+        auto depthCoeffs = juce::dsp::IIR::Coefficients<float>::makeLowShelf(osRate, (model == AmpegSVT) ? 65.0f : 95.0f, 0.75f,
                                 juce::Decibels::decibelsToGain(depthDb));
         auto dcCoeffs    = juce::dsp::IIR::Coefficients<float>::makeHighPass(osRate, 15.0f, 0.707f);
-        auto lpfCoeffs   = juce::dsp::IIR::Coefficients<float>::makeLowPass(osRate, 12000.0f, 0.707f);
+        auto lpfCoeffs   = juce::dsp::IIR::Coefficients<float>::makeLowPass(osRate, juce::jlimit(6000.0f, 16000.0f, v.cabLpfHz), 0.707f);
 
         for (int ch = 0; ch < 2; ++ch)
         {
@@ -315,6 +378,9 @@ private:
     double baseSampleRate = 44100.0;
     int numChannels = 2;
     int maxBlockSize = 512;
+    int lastModel = -1;
+    bool lastSw1 = false;
+    bool lastSw2 = false;
 
     std::unique_ptr<juce::dsp::Oversampling<float>> oversamplers[3];
 
@@ -323,7 +389,10 @@ private:
     juce::dsp::IIR::Filter<float> presenceFilter[2], depthFilter[2];
     juce::dsp::IIR::Filter<float> dcBlocker[2], cabLPF[2];
 
-    juce::SmoothedValue<float> gainSmoothed, masterSmoothed;
+    juce::SmoothedValue<float> gainSmoothed, bassSmoothed, midSmoothed, trebleSmoothed;
+    juce::SmoothedValue<float> presenceSmoothed, depthSmoothed, masterSmoothed;
+    juce::SmoothedValue<float> extra1Smoothed, extra2Smoothed;
     float currentGainNorm = 0.5f;
     float currentMasterNorm = 0.5f;
+    float sagEnv[2] { 0.0f, 0.0f };
 };

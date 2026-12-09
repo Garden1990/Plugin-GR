@@ -319,13 +319,19 @@ void RioaudioEditor::refreshPresetsCombo()
     presetCombo.clear(juce::dontSendNotification);
     presetCombo.addItem(processor.getCurrentPresetName(), 1);
 
+    auto baseDir = processor.getPresetsFolder();
     int id = 2;
     int selectedId = 1;
     for (const auto& f : presetFiles)
     {
-        auto name = f.getFileNameWithoutExtension();
-        presetCombo.addItem(name, id);
-        if (name == processor.getCurrentPresetName())
+        juce::String rel = f.getRelativePathFrom(baseDir);
+        juce::String label = rel.replaceCharacter('\\', '/');
+        if (label.endsWithIgnoreCase(".rio"))
+            label = label.dropLastCharacters(4);
+
+        auto cleanName = f.getFileNameWithoutExtension();
+        presetCombo.addItem(label, id);
+        if (label == processor.getCurrentPresetName() || cleanName == processor.getCurrentPresetName())
             selectedId = id;
         ++id;
     }
@@ -361,7 +367,7 @@ void RioaudioEditor::savePresetDialog()
 {
     presetChooser = std::make_unique<juce::FileChooser>(
         "Guardar Preset de Rioaudio (.rio)",
-        processor.getPresetsFolder().getChildFile("MiPreset.rio"),
+        processor.getPresetsFolder().getChildFile("Rock").getChildFile("MiPreset.rio"),
         "*.rio");
 
     presetChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
@@ -371,6 +377,7 @@ void RioaudioEditor::savePresetDialog()
             if (file != juce::File())
             {
                 auto target = file.withFileExtension(".rio");
+                target.getParentDirectory().createDirectory();
                 processor.savePresetToFile(target);
                 refreshPresetsCombo();
             }

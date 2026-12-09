@@ -3,6 +3,43 @@
 #include "../Parameters/ParameterIDs.h"
 #include "CustomLookAndFeel.h"
 
+class FlatResetIconButton : public juce::Button
+{
+public:
+    explicit FlatResetIconButton(const juce::String& name = "FlatReset")
+        : juce::Button(name) {}
+
+    void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override
+    {
+        auto b = getLocalBounds().toFloat().reduced(1.0f);
+        const float r = 6.0f;
+
+        juce::Colour bg = shouldDrawButtonAsDown
+                        ? juce::Colour(0xff0284c7).withAlpha(0.92f)
+                        : (shouldDrawButtonAsHighlighted
+                           ? juce::Colour(0xff1e293b).withAlpha(0.96f)
+                           : juce::Colour(0xff10141f).withAlpha(0.88f));
+
+        g.setColour(bg);
+        g.fillRoundedRectangle(b, r);
+        g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0xff38bdf8) : juce::Colours::white.withAlpha(0.28f));
+        g.drawRoundedRectangle(b, r, 1.1f);
+
+        // Dibujo de interruptor/linea horizontal plana sin letras
+        const float cx = b.getCentreX();
+        const float cy = b.getCentreY();
+        const float lineW = juce::jmin(b.getWidth() * 0.52f, 18.0f);
+
+        // Linea horizontal centrada (posicion plana)
+        g.setColour(shouldDrawButtonAsDown ? juce::Colours::white : juce::Colour(0xffe2e8f0));
+        g.drawLine(cx - lineW * 0.5f, cy, cx + lineW * 0.5f, cy, 2.0f);
+
+        // Pequeña marca central de cero/plano
+        g.setColour(juce::Colour(0xff38bdf8));
+        g.fillEllipse(cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+    }
+};
+
 class AmpViewComponent : public juce::Component,
                          private juce::AudioProcessorValueTreeState::Listener
 {
@@ -221,7 +258,7 @@ public:
         auto S = [s](float v) { return juce::roundToInt(v * s); };
 
         auto topBar = getLocalBounds().reduced(S(46.0f), S(5.0f)).removeFromTop(S(28.0f));
-        flatResetBtn.setBounds(topBar.removeFromRight(S(148.0f)));
+        flatResetBtn.setBounds(topBar.removeFromRight(S(36.0f)));
         topBar.removeFromRight(S(10.0f));
         bypassBtn.setBounds(topBar.removeFromRight(S(122.0f)));
 
@@ -282,7 +319,6 @@ private:
         const float w = (float)getWidth();
         const float h = (float)getHeight();
         const float s = w / 1060.0f;
-        // Cabezal mas apaisado dejando espacio para el asa arriba y el selector rapido abajo
         return juce::Rectangle<float>(46.0f * s, 44.0f * s, w - 92.0f * s, h - 98.0f * s);
     }
 
@@ -472,7 +508,6 @@ private:
         clip.addRoundedRectangle(area, 8.0f * s);
         g.reduceClipRegion(clip);
 
-        // Resplandor calido de valvulas tras la rejilla cuando el cabezal esta encendido
         if (isPoweredOn)
         {
             const int numTubes = 4;
@@ -680,7 +715,7 @@ private:
     juce::TextButton prevAmpBtn   { "<" };
     juce::TextButton nextAmpBtn   { ">" };
     juce::ComboBox ampSelector;
-    juce::TextButton flatResetBtn { "CONTROLES PLANOS" };
+    FlatResetIconButton flatResetBtn { "FlatReset" };
     juce::ToggleButton bypassBtn  { "AMP BYPASS" };
     juce::TextButton quickAmpBtns[9];
 
