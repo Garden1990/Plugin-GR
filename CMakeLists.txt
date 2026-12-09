@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Rioaudio VERSION 0.4.3)
+project(Rioaudio VERSION 0.4.5)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,10 +32,13 @@ target_sources(Rioaudio
         Source/DSP/PreEffectsEngine.h
         Source/DSP/DualIRLoader.h
         Source/DSP/AmpEngine.h
+        Source/DSP/GraphicEqEngine.h
+        Source/DSP/PostEffectsEngine.h
         Source/UI/CustomLookAndFeel.h
         Source/UI/PreFxViewComponent.h
         Source/UI/AmpViewComponent.h
         Source/UI/CabIRViewComponent.h
+        Source/UI/GraphicEqViewComponent.h
         Source/UI/TunerComponent.h
 )
 

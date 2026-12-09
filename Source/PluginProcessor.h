@@ -6,6 +6,8 @@
 #include "DSP/PreEffectsEngine.h"
 #include "DSP/DualIRLoader.h"
 #include "DSP/AmpEngine.h"
+#include "DSP/GraphicEqEngine.h"
+#include "DSP/PostEffectsEngine.h"
 
 class RioaudioProcessor : public juce::AudioProcessor
 {
@@ -53,6 +55,7 @@ public:
     juce::Array<juce::File> getAvailablePresets() const;
     void savePresetToFile(const juce::File& file);
     void loadPresetFromFile(const juce::File& file);
+    void deletePresetFile(const juce::File& file);
     juce::String getCurrentPresetName() const { return currentPresetName; }
     void setCurrentPresetName(const juce::String& name) { currentPresetName = name; }
 
@@ -69,6 +72,9 @@ private:
     PreEffectsEngine preFxEngine;
     AmpEngine ampEngine;
     DualIRLoader irLoader;
+    GraphicEqEngine eqEngine;
+    PostEffectsEngine postFxEngine;
+
     juce::File irFolder;
     juce::File presetsFolder;
     juce::String currentPresetName { "Default Crunch" };

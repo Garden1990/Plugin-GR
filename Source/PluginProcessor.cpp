@@ -47,6 +47,8 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     preFxEngine.prepare(spec);
     ampEngine.prepare(spec);
     irLoader.prepare(spec);
+    eqEngine.prepare(spec);
+    postFxEngine.prepare(spec);
 }
 
 void RioaudioProcessor::releaseResources()
@@ -54,6 +56,8 @@ void RioaudioProcessor::releaseResources()
     preFxEngine.reset();
     ampEngine.reset();
     irLoader.reset();
+    eqEngine.reset();
+    postFxEngine.reset();
 }
 
 bool RioaudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -81,7 +85,6 @@ void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
         pitchWritePos = (pitchWritePos + 1) % bufSize;
     }
 
-    // Autocorrelacion rapida para afinador de guitarra/bajo (40 Hz - 1000 Hz)
     const int minLag = juce::jmax(16, (int)(currentSampleRate / 1000.0));
     const int maxLag = juce::jmin(bufSize / 2 - 1, (int)(currentSampleRate / 40.0));
     if (maxLag <= minLag)
@@ -128,14 +131,24 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
 
+    const int numSamples = buffer.getNumSamples();
+    const int numChannels = buffer.getNumChannels();
+    if (numChannels == 0 || numSamples == 0)
+        return;
+
+    // Input Mode: Mono (canal 1 a L+R) o Stereo
+    const bool isStereoIn = apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
+    if (!isStereoIn && numChannels >= 2)
+    {
+        buffer.copyFrom(1, 0, buffer, 0, 0, numSamples);
+    }
+
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
 
-    const int numSamples = buffer.getNumSamples();
-    if (buffer.getNumChannels() > 0 && numSamples > 0)
     {
         float peakIn = buffer.getMagnitude(0, 0, numSamples);
-        if (buffer.getNumChannels() > 1)
+        if (numChannels > 1)
             peakIn = juce::jmax(peakIn, buffer.getMagnitude(1, 0, numSamples));
         float prevIn = inputLevel.load(std::memory_order_relaxed);
         inputLevel.store(peakIn > prevIn ? peakIn : prevIn * 0.88f, std::memory_order_relaxed);
@@ -143,6 +156,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         analyzePitch(buffer.getReadPointer(0), numSamples);
     }
 
+    // 1. Pre-Effects + Gate
     PreEffectsEngine::Params preParams;
     preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
     preParams.gateThreshDb  = apvts.getRawParameterValue(ParamIDs::gateThreshold)->load();
@@ -171,6 +185,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     preFxEngine.process(buffer, preParams);
 
+    // 2. Amplificador
     const int osChoice = (int)apvts.getRawParameterValue(ParamIDs::oversampleMode)->load();
     const int osOrder  = juce::jlimit(1, 3, osChoice + 1);
 
@@ -192,6 +207,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     ampEngine.process(buffer, ampParams);
 
+    // 3. Dual IR Loader
     DualIRLoader::SlotParams irParamsA;
     irParamsA.enabled     = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
     irParamsA.solo        = apvts.getRawParameterValue(ParamIDs::irASolo)->load() > 0.5f;
@@ -214,13 +230,34 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     irLoader.process(buffer, irParamsA, irParamsB);
 
+    // 4. EQ Gráfico de 9 Bandas + HPF/LPF
+    GraphicEqEngine::Params eqParams;
+    eqParams.enabled = apvts.getRawParameterValue(ParamIDs::eqEnabled)->load() > 0.5f;
+    eqParams.hpfHz   = apvts.getRawParameterValue(ParamIDs::eqHpfFreq)->load();
+    eqParams.lpfHz   = apvts.getRawParameterValue(ParamIDs::eqLpfFreq)->load();
+    const juce::String* eqBandIds[9] = {
+        &ParamIDs::eqBand0, &ParamIDs::eqBand1, &ParamIDs::eqBand2,
+        &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
+        &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
+    };
+    for (int b = 0; b < 9; ++b)
+        eqParams.gainsDb[(size_t)b] = apvts.getRawParameterValue(*eqBandIds[b])->load();
+
+    eqEngine.process(buffer, eqParams);
+
+    // 5. Doubler Stereo (barra superior)
+    PostEffectsEngine::Params postParams;
+    postParams.doublerOn       = apvts.getRawParameterValue(ParamIDs::doublerEnabled)->load() > 0.5f;
+    postParams.doublerSpreadMs = apvts.getRawParameterValue(ParamIDs::doublerSpread)->load();
+    postFxEngine.process(buffer, postParams);
+
+    // 6. Output Gain
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
 
-    if (buffer.getNumChannels() > 0 && numSamples > 0)
     {
         float peakOut = buffer.getMagnitude(0, 0, numSamples);
-        if (buffer.getNumChannels() > 1)
+        if (numChannels > 1)
             peakOut = juce::jmax(peakOut, buffer.getMagnitude(1, 0, numSamples));
         float prevOut = outputLevel.load(std::memory_order_relaxed);
         outputLevel.store(peakOut > prevOut ? peakOut : prevOut * 0.88f, std::memory_order_relaxed);
@@ -289,6 +326,15 @@ void RioaudioProcessor::loadPresetFromFile(const juce::File& file)
             if (fileB.existsAsFile()) loadIRSlotB(fileB);
             currentPresetName = file.getFileNameWithoutExtension();
         }
+    }
+}
+
+void RioaudioProcessor::deletePresetFile(const juce::File& file)
+{
+    if (file.existsAsFile())
+    {
+        file.deleteFile();
+        currentPresetName = "Default Crunch";
     }
 }
 

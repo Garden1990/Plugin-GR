@@ -5,6 +5,7 @@
 #include "UI/PreFxViewComponent.h"
 #include "UI/AmpViewComponent.h"
 #include "UI/CabIRViewComponent.h"
+#include "UI/GraphicEqViewComponent.h"
 #include "UI/TunerComponent.h"
 
 class RioaudioEditor : public juce::AudioProcessorEditor,
@@ -23,6 +24,8 @@ private:
     void refreshCabIRView();
     void refreshPresetsCombo();
     void savePresetDialog();
+    void overwriteCurrentPreset();
+    void deleteCurrentPreset();
     void openAudioSettingsIfStandalone();
     void installGlobalHoverHelp();
     void setHoverDescription(const juce::String& text);
@@ -31,28 +34,40 @@ private:
     SuiteLookAndFeel lnf;
     int activeTab = 1;
 
-    static constexpr int baseWidth  = 1060;
-    static constexpr int baseHeight = 660;
+    static constexpr int baseWidth  = 1100;
+    static constexpr int baseHeight = 680;
 
+    // Fila 1 de cabecera: Pestanas de modulos + Oversampling
     juce::TextButton tabButtons[5];
-    juce::Slider inputSlider, outputSlider;
-    juce::Label inputLabel, outputLabel;
-
-    juce::TextButton prevPresetBtn { "<" };
-    juce::TextButton nextPresetBtn { ">" };
-    juce::ComboBox presetCombo;
-    juce::TextButton savePresetBtn { "Guardar" };
-    juce::Array<juce::File> presetFiles;
-
     juce::Label osLabel;
     juce::ComboBox osCombo;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt;
+    // Fila 2 de cabecera (estilo Neural DSP):
+    // [INPUT] | [GATE + pill] | [INPUT MODE Stereo/Mono] | [< > DELETE SAVE SAVE AS + Combo] | [DOUBLER + pill] | [OUTPUT]
+    juce::Label inputHeaderLabel, gateHeaderLabel, inputModeHeaderLabel, doublerHeaderLabel, outputHeaderLabel;
+    juce::Slider inputSlider, gateThreshSlider, doublerSpreadSlider, outputSlider;
+    PillToggleButton gateToggle { juce::Colour(0xff38bdf8) };
+    PillToggleButton doublerToggle { juce::Colour(0xffa855f7) };
+
+    juce::TextButton stereoModeBtn { "Stereo" };
+    juce::TextButton monoModeBtn   { "Mono" };
+
+    juce::TextButton prevPresetBtn   { "<-" };
+    juce::TextButton nextPresetBtn   { "->" };
+    juce::TextButton deletePresetBtn { "DELETE" };
+    juce::TextButton savePresetBtn   { "SAVE" };
+    juce::TextButton saveAsPresetBtn { "SAVE AS..." };
+    juce::ComboBox presetCombo;
+    juce::Array<juce::File> presetFiles;
+
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, gateThreshAtt, doublerSpreadAtt, outputAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> gateOnAtt, doublerOnAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> osAtt;
 
     PreFxViewComponent preFxView;
     AmpViewComponent ampView;
     CabIRViewComponent cabIrView;
+    GraphicEqViewComponent graphicEqView;
     TunerOverlayComponent tunerOverlay;
 
     std::unique_ptr<juce::FileChooser> folderChooser;

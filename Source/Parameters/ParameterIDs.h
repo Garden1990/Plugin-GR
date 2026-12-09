@@ -3,9 +3,10 @@
 
 namespace ParamIDs
 {
-    // Global & Gate
+    // Global, Input Mode & Gate
     inline const juce::String inputGain      { "inputGain" };
     inline const juce::String outputGain     { "outputGain" };
+    inline const juce::String inputStereo    { "inputStereo" };    // false=Mono, true=Stereo
     inline const juce::String oversampleMode { "oversampleMode" }; // 0=2x, 1=4x, 2=8x
     inline const juce::String gateEnabled    { "gateEnabled" };
     inline const juce::String gateThreshold  { "gateThreshold" };
@@ -106,7 +107,7 @@ namespace ParamIDs
     inline const juce::String reverbDamping  { "reverbDamping" };
     inline const juce::String reverbMix      { "reverbMix" };
 
-    // Doubler
+    // Doubler (en barra superior estilo Neural)
     inline const juce::String doublerEnabled { "doublerEnabled" };
-    inline const juce::String doublerWidth   { "doublerWidth" };
+    inline const juce::String doublerSpread  { "doublerSpread" }; // ms de apertura estereo (1..25 ms)
 }

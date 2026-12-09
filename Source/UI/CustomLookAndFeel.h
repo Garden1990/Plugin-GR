@@ -29,7 +29,7 @@ public:
     {
         auto b = bounds.toFloat();
 
-        // Degradado luminoso lila/violeta arriba -> azul lavanda -> azul cielo vivo abajo (estilo v0.4.1)
+        // Degradado luminoso lila/violeta arriba -> azul lavanda -> azul cielo vivo abajo
         juce::Colour topLilac(0xff6f4ef2);
         juce::Colour midVioletBlue(0xff5b7cf7);
         juce::Colour botSkyBlue(0xff38bdf8);
@@ -61,7 +61,7 @@ public:
         }
         g.restoreState();
 
-        // Suave profundidad lateral sin oscurecer el tono alegre
+        // Suave profundidad lateral
         juce::ColourGradient vignette(juce::Colours::transparentBlack, b.getCentreX(), b.getCentreY(),
                                       juce::Colour(0xff1e1b4b).withAlpha(0.22f), b.getX(), b.getY(), true);
         g.setGradientFill(vignette);
@@ -139,6 +139,83 @@ public:
         g.fillPath(p);
     }
 
+    void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
+                          float sliderPos, float minSliderPos, float maxSliderPos,
+                          const juce::Slider::SliderStyle style, juce::Slider& slider) override
+    {
+        if (style != juce::Slider::LinearVertical)
+        {
+            LookAndFeel_V4::drawLinearSlider(g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
+            return;
+        }
+
+        auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat();
+        const float cx = bounds.getCentreX();
+        const float trackW = juce::jlimit(6.0f, 11.0f, bounds.getWidth() * 0.26f);
+        const float topY = bounds.getY() + 6.0f;
+        const float botY = bounds.getBottom() - 6.0f;
+        const float trackH = botY - topY;
+
+        // Marcas graduadas a ambos lados de la ranura (estilo fader de consola / Nolly)
+        g.setColour(juce::Colour(0xff1e293b).withAlpha(0.55f));
+        const int numTicks = 13;
+        for (int i = 0; i < numTicks; ++i)
+        {
+            const float ty = topY + (trackH * i / (float)(numTicks - 1));
+            const bool isCenter = (i == numTicks / 2);
+            const float tickLen = isCenter ? 7.5f : 4.5f;
+            const float thick = isCenter ? 1.4f : 0.9f;
+            g.drawLine(cx - trackW * 0.5f - 3.0f - tickLen, ty, cx - trackW * 0.5f - 3.0f, ty, thick);
+            g.drawLine(cx + trackW * 0.5f + 3.0f, ty, cx + trackW * 0.5f + 3.0f + tickLen, ty, thick);
+        }
+
+        // Ranura profunda del fader
+        auto slotRect = juce::Rectangle<float>(cx - trackW * 0.5f, topY, trackW, trackH);
+        g.setColour(juce::Colour(0xff0b0d12));
+        g.fillRoundedRectangle(slotRect, trackW * 0.45f);
+        g.setColour(juce::Colours::white.withAlpha(0.35f));
+        g.drawRoundedRectangle(slotRect, trackW * 0.45f, 1.0f);
+
+        // Capuchon iluminado del fader (estilo LED violeta/cian Nolly)
+        auto glowCol = slider.findColour(juce::Slider::thumbColourId);
+        const float capW = trackW * 1.18f;
+        const float capH = juce::jlimit(12.0f, 18.0f, trackH * 0.11f);
+        const float cy = juce::jlimit(topY + capH * 0.5f, botY - capH * 0.5f, sliderPos);
+
+        // Halo luminoso
+        g.setColour(glowCol.withAlpha(0.32f));
+        g.fillRoundedRectangle(cx - capW * 0.95f, cy - capH * 0.72f, capW * 1.9f, capH * 1.44f, 4.0f);
+
+        juce::ColourGradient capGrad(glowCol.brighter(0.35f), cx, cy - capH * 0.5f,
+                                     glowCol.darker(0.35f), cx, cy + capH * 0.5f, false);
+        g.setGradientFill(capGrad);
+        g.fillRoundedRectangle(cx - capW * 0.5f, cy - capH * 0.5f, capW, capH, 2.5f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.85f));
+        g.drawLine(cx - capW * 0.35f, cy, cx + capW * 0.35f, cy, 1.4f);
+    }
+
+    static void drawPillSwitch(juce::Graphics& g, juce::Rectangle<float> bounds, bool isOn, juce::Colour activeCol)
+    {
+        const float h = bounds.getHeight();
+        const float w = bounds.getWidth();
+        const float r = h * 0.5f;
+
+        g.setColour(isOn ? activeCol.withAlpha(0.85f) : juce::Colour(0xff1e2430));
+        g.fillRoundedRectangle(bounds, r);
+        g.setColour(juce::Colours::white.withAlpha(isOn ? 0.65f : 0.25f));
+        g.drawRoundedRectangle(bounds, r, 1.0f);
+
+        const float knobR = r - 2.2f;
+        const float cx = isOn ? (bounds.getRight() - r) : (bounds.getX() + r);
+        const float cy = bounds.getCentreY();
+
+        g.setColour(juce::Colours::black.withAlpha(0.45f));
+        g.fillEllipse(cx - knobR, cy - knobR + 1.0f, knobR * 2.0f, knobR * 2.0f);
+        g.setColour(isOn ? juce::Colours::white : juce::Colour(0xffcbd5e1));
+        g.fillEllipse(cx - knobR, cy - knobR, knobR * 2.0f, knobR * 2.0f);
+    }
+
     static void drawScrew(juce::Graphics& g, float cx, float cy, float r)
     {
         g.setColour(juce::Colours::black.withAlpha(0.55f));
@@ -162,7 +239,6 @@ public:
 
         if (isOn)
         {
-            // Doble halo luminoso realista cuando esta activo
             g.setColour(onColor.withAlpha(0.24f));
             g.fillEllipse(cx - r * 3.1f, cy - r * 3.1f, r * 6.2f, r * 6.2f);
             g.setColour(onColor.withAlpha(0.48f));
@@ -178,6 +254,21 @@ public:
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
         }
     }
+};
+
+class PillToggleButton : public juce::ToggleButton
+{
+public:
+    explicit PillToggleButton(juce::Colour activeColor = juce::Colour(0xff38bdf8))
+        : accent(activeColor) {}
+
+    void paintButton(juce::Graphics& g, bool, bool) override
+    {
+        SuiteLookAndFeel::drawPillSwitch(g, getLocalBounds().toFloat().reduced(1.0f), getToggleState(), accent);
+    }
+
+private:
+    juce::Colour accent;
 };
 
 class HoverHelpBinder : public juce::MouseListener

@@ -11,9 +11,10 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     auto tenRange = juce::NormalisableRange<float>(0.0f, 10.0f, 0.05f);
     auto eqRange  = juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f);
 
-    // Global & Oversampling & Gate
+    // Global, Input Mode, Oversampling & Gate
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::inputGain, "Input", dbRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::outputGain, "Output", dbRange, 0.0f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::inputStereo, "Input Mode", false)); // false=Mono, true=Stereo
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::oversampleMode, "Oversampling",
         juce::StringArray{ "2x", "4x", "8x" }, 0));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::gateEnabled, "Gate On", true));
@@ -96,7 +97,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBAlignMs, "IR B Align", irAlignRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBPhase, "IR B Phase", false));
 
-    // EQ Gráfico (HP/LP barrido completo + 9 Bandas)
+    // EQ Gráfico (HP/LP barrido completo + 9 Bandas estilo Nolly)
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::eqEnabled, "EQ On", true));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::eqHpfFreq, "HPF",
         juce::NormalisableRange<float>(20.0f, 20000.0f, 1.0f, 0.25f), 20.0f));
@@ -108,7 +109,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
         &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
         &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
     };
-    const char* bandNames[9] = { "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz" };
+    const char* bandNames[9] = { "75 Hz", "150 Hz", "250 Hz", "400 Hz", "800 Hz", "1.5 kHz", "4.5 kHz", "8 kHz", "12 kHz" };
 
     for (int i = 0; i < 9; ++i)
         params.push_back(std::make_unique<juce::AudioParameterFloat>(*bandIDs[i], bandNames[i], eqRange, 0.0f));
@@ -138,7 +139,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbMix, "Reverb Mix", pctRange, 25.0f));
 
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::doublerEnabled, "Doubler On", false));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::doublerWidth, "Doubler Width", pctRange, 45.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::doublerSpread, "Doubler Spread",
+        juce::NormalisableRange<float>(1.0f, 25.0f, 0.1f), 6.0f));
 
     return { params.begin(), params.end() };
 }
