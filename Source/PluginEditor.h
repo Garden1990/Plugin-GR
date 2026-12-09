@@ -33,7 +33,8 @@ private:
     juce::Label osLabel;
     juce::ComboBox osCombo;
 
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt, osAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, outputAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> osAtt;
 
     AmpViewComponent ampView;
 
