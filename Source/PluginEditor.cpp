@@ -8,7 +8,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 {
     setLookAndFeel(&lnf);
 
-    // Ventana redimensionable desde la esquina inferior derecha manteniendo proporcion
     boundsConstrainer.setFixedAspectRatio((double)baseWidth / (double)baseHeight);
     boundsConstrainer.setMinimumSize(795, 495);
     boundsConstrainer.setMaximumSize(2120, 1320);
@@ -50,7 +49,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     inputAtt  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::inputGain, inputSlider);
     outputAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::outputGain, outputSlider);
 
-    // Selector de Oversampling 2x / 4x / 8x en barra superior derecha
     osLabel.setText("OVERSAMPLING", juce::dontSendNotification);
     osLabel.setJustificationType(juce::Justification::centredRight);
     osLabel.setFont(juce::FontOptions(10.5f, juce::Font::bold));
@@ -64,7 +62,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 
     addAndMakeVisible(ampView);
 
-    // Vista de IRs
     addAndMakeVisible(chooseFolderBtn);
     addAndMakeVisible(rescanBtn);
     addAndMakeVisible(folderPathLabel);
@@ -134,7 +131,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(audioSettingsBtn);
     audioSettingsBtn.onClick = [this] { openAudioSettingsIfStandalone(); };
 
-    // Texto de ayuda inferior grande y de alto contraste
     helpDescriptionLabel.setJustificationType(juce::Justification::centredLeft);
     helpDescriptionLabel.setFont(juce::FontOptions(15.5f, juce::Font::bold));
     helpDescriptionLabel.setColour(juce::Label::textColourId, juce::Colours::white);
@@ -252,20 +248,17 @@ void RioaudioEditor::paint(juce::Graphics& g)
     const float scale = (float)getWidth() / (float)baseWidth;
     g.fillAll(juce::Colour(0xff101216));
 
-    // Barra superior
     const int topH = juce::roundToInt(128.0f * scale);
     g.setColour(juce::Colour(0xff181b22));
     g.fillRect(0, 0, getWidth(), topH);
     g.setColour(juce::Colour(0xff2a303d));
     g.fillRect(0, topH - 1, getWidth(), 1);
 
-    // Marca RIOAUDIO arriba a la izquierda
     g.setColour(juce::Colours::white);
     g.setFont(juce::FontOptions(18.0f * scale, juce::Font::bold));
     g.drawText("RIOAUDIO", juce::roundToInt(20.0f * scale), juce::roundToInt(10.0f * scale),
                juce::roundToInt(130.0f * scale), juce::roundToInt(28.0f * scale), juce::Justification::left);
 
-    // Barra inferior de ayuda contextual con alto contraste
     const int bottomH = juce::roundToInt(46.0f * scale);
     auto bottomRect = juce::Rectangle<int>(0, getHeight() - bottomH, getWidth(), bottomH);
     g.setColour(juce::Colour(0xff1b212e));
@@ -326,7 +319,6 @@ void RioaudioEditor::resized()
 
     ampView.setBounds(0, topH + S(2.0f), getWidth(), getHeight() - topH - bottomH - S(4.0f));
 
-    // Vista de IRs
     chooseFolderBtn.setBounds(S(60.0f), topH + S(18.0f), S(125.0f), S(30.0f));
     rescanBtn.setBounds(S(195.0f), topH + S(18.0f), S(95.0f), S(30.0f));
     folderPathLabel.setBounds(S(302.0f), topH + S(18.0f), getWidth() - S(340.0f), S(30.0f));
@@ -343,7 +335,6 @@ void RioaudioEditor::resized()
     irBPanSlider.setBounds(S(765.0f), S(358.0f), S(90.0f), S(88.0f));
     irBPhaseBtn.setBounds(S(725.0f), S(502.0f), S(105.0f), S(30.0f));
 
-    // Barra inferior: Audio Settings a la izquierda + ayuda contextual grande y clara
     int botY = getHeight() - bottomH + S(8.0f);
     int botH = bottomH - S(16.0f);
     audioSettingsBtn.setBounds(S(14.0f), botY, S(148.0f), botH);

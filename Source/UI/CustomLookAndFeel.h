@@ -32,36 +32,30 @@ public:
         auto cx = bounds.getCentreX();
         auto cy = bounds.getCentreY();
 
-        // Sombra suave bajo el knob
         g.setColour(juce::Colours::black.withAlpha(0.45f));
         g.fillEllipse(cx - radius + 1.5f, cy - radius + 3.0f, radius * 2.0f, radius * 2.0f);
 
-        // Arco de recorrido inactivo
         juce::Path trackArc;
         trackArc.addCentredArc(cx, cy, radius + 2.5f, radius + 2.5f, 0.0f,
                              rotaryStartAngle, rotaryEndAngle, true);
         g.setColour(juce::Colour(0xff2a2f3a));
         g.strokePath(trackArc, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Arco activo iluminado
         juce::Path valueArc;
         valueArc.addCentredArc(cx, cy, radius + 2.5f, radius + 2.5f, 0.0f,
                                rotaryStartAngle, toAngle, true);
         g.setColour(slider.findColour(juce::Slider::rotarySliderFillColourId));
         g.strokePath(valueArc, juce::PathStrokeType(2.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Cuerpo metalico / acabado moderno del knob
         auto accent = slider.findColour(juce::Slider::rotarySliderFillColourId);
         juce::ColourGradient bodyGrad(juce::Colour(0xff3d4352).interpolatedWith(accent, 0.14f), cx, cy - radius,
                                       juce::Colour(0xff15171c), cx, cy + radius, false);
         g.setGradientFill(bodyGrad);
         g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
 
-        // Bisel superior sutil
         g.setColour(juce::Colours::white.withAlpha(0.18f));
         g.drawEllipse(cx - radius + 1.0f, cy - radius + 1.0f, (radius - 1.0f) * 2.0f, (radius - 1.0f) * 2.0f, 1.2f);
 
-        // Indicador de posicion
         juce::Path p;
         auto pointerLength = radius * 0.62f;
         auto pointerThickness = 2.6f;

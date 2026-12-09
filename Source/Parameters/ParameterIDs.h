@@ -48,8 +48,8 @@ namespace ParamIDs
     inline const juce::String ampMaster      { "ampMaster" };
     inline const juce::String ampSwitch1     { "ampSwitch1" };
     inline const juce::String ampSwitch2     { "ampSwitch2" };
-    inline const juce::String ampExtra1      { "ampExtra1" }; // Control extra 1 (0..10)
-    inline const juce::String ampExtra2      { "ampExtra2" }; // Control extra 2 (0..10)
+    inline const juce::String ampExtra1      { "ampExtra1" };
+    inline const juce::String ampExtra2      { "ampExtra2" };
 
     // Cargador Doble de IRs
     inline const juce::String irAEnabled     { "irAEnabled" };

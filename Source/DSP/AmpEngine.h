@@ -184,8 +184,8 @@ private:
     static Voicing getVoicingForModel(int model, bool sw1, bool sw2, float ex1, float ex2)
     {
         Voicing v;
-        const float e1 = (ex1 - 5.0f) / 5.0f; // -1..+1
-        const float e2 = (ex2 - 5.0f) / 5.0f; // -1..+1
+        const float e1 = (ex1 - 5.0f) / 5.0f;
+        const float e2 = (ex2 - 5.0f) / 5.0f;
 
         switch (model)
         {
