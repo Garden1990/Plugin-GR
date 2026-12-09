@@ -14,9 +14,9 @@ public:
         apvts.addParameterListener(ParamIDs::ampModel, this);
         apvts.addParameterListener(ParamIDs::ampBypass, this);
 
-        addAndMakeVisible(prevAmpBtn);
-        addAndMakeVisible(nextAmpBtn);
-        addAndMakeVisible(ampSelector);
+        addChildComponent(prevAmpBtn);
+        addChildComponent(nextAmpBtn);
+        addChildComponent(ampSelector);
         addAndMakeVisible(bypassBtn);
         addAndMakeVisible(flatResetBtn);
 
@@ -220,17 +220,10 @@ public:
         const float s = w / 1060.0f;
         auto S = [s](float v) { return juce::roundToInt(v * s); };
 
-        auto topBar = getLocalBounds().reduced(S(46.0f), S(4.0f)).removeFromTop(S(30.0f));
-        prevAmpBtn.setBounds(topBar.removeFromLeft(S(34.0f)));
-        topBar.removeFromLeft(S(6.0f));
-        ampSelector.setBounds(topBar.removeFromLeft(S(245.0f)));
-        topBar.removeFromLeft(S(6.0f));
-        nextAmpBtn.setBounds(topBar.removeFromLeft(S(34.0f)));
-
-        topBar.removeFromRight(S(6.0f));
-        flatResetBtn.setBounds(topBar.removeFromRight(S(152.0f)));
-        topBar.removeFromRight(S(8.0f));
-        bypassBtn.setBounds(topBar.removeFromRight(S(128.0f)));
+        auto topBar = getLocalBounds().reduced(S(46.0f), S(5.0f)).removeFromTop(S(28.0f));
+        flatResetBtn.setBounds(topBar.removeFromRight(S(148.0f)));
+        topBar.removeFromRight(S(10.0f));
+        bypassBtn.setBounds(topBar.removeFromRight(S(122.0f)));
 
         auto headBounds = getHeadRect().toNearestInt();
         const int insetX = S(20.0f);
@@ -290,7 +283,7 @@ private:
         const float h = (float)getHeight();
         const float s = w / 1060.0f;
         // Cabezal mas apaisado dejando espacio para el asa arriba y el selector rapido abajo
-        return juce::Rectangle<float>(46.0f * s, 48.0f * s, w - 92.0f * s, h - 102.0f * s);
+        return juce::Rectangle<float>(46.0f * s, 44.0f * s, w - 92.0f * s, h - 98.0f * s);
     }
 
     juce::Rectangle<float> getQuickDockRect() const

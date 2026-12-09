@@ -10,7 +10,7 @@ public:
 
     SuiteLookAndFeel()
     {
-        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff141124));
+        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff6d5dfc));
         setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
         setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff272b33));
         setColour(juce::Slider::thumbColourId, juce::Colours::white);
@@ -29,35 +29,41 @@ public:
     {
         auto b = bounds.toFloat();
 
-        // Degradado horizontal morado oscuro -> cian apagado -> azul petroleo (oscurecido ~45% para contraste pro)
-        juce::Colour leftPurple(0xff34144b);
-        juce::Colour midTeal(0xff2c5866);
-        juce::Colour rightPetrol(0xff123c5c);
+        // Degradado luminoso lila/violeta arriba -> azul lavanda -> azul cielo vivo abajo (estilo v0.4.1)
+        juce::Colour topLilac(0xff6f4ef2);
+        juce::Colour midVioletBlue(0xff5b7cf7);
+        juce::Colour botSkyBlue(0xff38bdf8);
 
-        juce::ColourGradient grad(leftPurple, b.getX(), b.getCentreY(),
-                                  rightPetrol, b.getRight(), b.getCentreY(), false);
-        grad.addColour(0.48, midTeal);
+        juce::ColourGradient grad(topLilac, b.getCentreX(), b.getY(),
+                                  botSkyBlue, b.getCentreX(), b.getBottom(), false);
+        grad.addColour(0.48, midVioletBlue);
         g.setGradientFill(grad);
         g.fillRect(b);
 
-        // Trama geometrica sutil inspirada en la textura de fondo
+        // Brillo superior sutil de estudio moderno
+        juce::ColourGradient topGlow(juce::Colours::white.withAlpha(0.14f), b.getCentreX(), b.getY(),
+                                     juce::Colours::transparentBlack, b.getCentreX(), b.getY() + b.getHeight() * 0.36f, false);
+        g.setGradientFill(topGlow);
+        g.fillRect(b);
+
+        // Trama geometrica sutil sobre el degradado claro
         g.saveState();
         const float cell = juce::jmax(54.0f, b.getWidth() / 13.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.045f));
+        g.setColour(juce::Colours::white.withAlpha(0.085f));
         for (float gx = b.getX(); gx <= b.getRight() + cell; gx += cell)
         {
             for (float gy = b.getY(); gy <= b.getBottom() + cell; gy += cell)
             {
-                g.drawEllipse(gx - cell * 0.5f, gy - cell * 0.5f, cell, cell, 0.9f);
-                g.drawLine(gx - cell * 0.35f, gy, gx + cell * 0.35f, gy, 0.7f);
-                g.drawLine(gx, gy - cell * 0.35f, gx, gy + cell * 0.35f, 0.7f);
+                g.drawEllipse(gx - cell * 0.5f, gy - cell * 0.5f, cell, cell, 0.95f);
+                g.drawLine(gx - cell * 0.35f, gy, gx + cell * 0.35f, gy, 0.75f);
+                g.drawLine(gx, gy - cell * 0.35f, gx, gy + cell * 0.35f, 0.75f);
             }
         }
         g.restoreState();
 
-        // Vineta oscura perimetral para que pedales y cabezal resalten en primer plano
+        // Suave profundidad lateral sin oscurecer el tono alegre
         juce::ColourGradient vignette(juce::Colours::transparentBlack, b.getCentreX(), b.getCentreY(),
-                                      juce::Colour(0xff070910).withAlpha(0.68f), b.getX(), b.getY(), true);
+                                      juce::Colour(0xff1e1b4b).withAlpha(0.22f), b.getX(), b.getY(), true);
         g.setGradientFill(vignette);
         g.fillRect(b);
     }

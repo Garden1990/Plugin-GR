@@ -316,21 +316,41 @@ void RioaudioEditor::paint(juce::Graphics& g)
     g.drawText("RIOAUDIO", juce::roundToInt(18.0f * scale), juce::roundToInt(10.0f * scale),
                juce::roundToInt(125.0f * scale), juce::roundToInt(26.0f * scale), juce::Justification::left);
 
-    // Vumetros finos verticales junto a INPUT y OUTPUT
-    auto drawMeter = [&](float x, float y, float w, float h, float level)
+    // Medidores de nivel estilo compresor (segmentos LED con escala de dB) junto a INPUT y OUTPUT
+    auto drawCompressorMeter = [&](float x, float y, float w, float h, float level)
     {
-        g.setColour(juce::Colour(0xff090d16));
-        g.fillRoundedRectangle(x, y, w, h, 2.5f * scale);
-        float norm = juce::jlimit(0.0f, 1.0f, std::sqrt(level));
-        float fillH = h * norm;
-        juce::Colour col = norm > 0.92f ? juce::Colour(0xffef4444)
-                                        : (norm > 0.72f ? juce::Colour(0xfff59e0b) : juce::Colour(0xff38bdf8));
-        g.setColour(col);
-        g.fillRoundedRectangle(x, y + (h - fillH), w, fillH, 2.5f * scale);
+        g.setColour(juce::Colour(0xff070a12));
+        g.fillRoundedRectangle(x, y, w, h, 3.0f * scale);
+        g.setColour(juce::Colours::white.withAlpha(0.18f));
+        g.drawRoundedRectangle(x, y, w, h, 3.0f * scale, 1.0f);
+
+        float db = juce::Decibels::gainToDecibels(juce::jmax(level, 1e-5f), -60.0f);
+        float norm = juce::jlimit(0.0f, 1.0f, (db + 48.0f) / 48.0f);
+
+        const int numSegs = 14;
+        const float pad = 2.0f * scale;
+        const float gap = 1.5f * scale;
+        const float innerH = h - pad * 2.0f;
+        const float segH = (innerH - gap * (numSegs - 1)) / (float)numSegs;
+        const float segW = w - pad * 2.0f;
+
+        for (int i = 0; i < numSegs; ++i)
+        {
+            float frac = (float)(i + 1) / (float)numSegs;
+            bool lit = norm >= (frac - (0.5f / (float)numSegs));
+
+            juce::Colour segCol = (i >= 12) ? juce::Colour(0xffef4444)   // Rojo clip (> -3 dB)
+                                : (i >= 9)  ? juce::Colour(0xfff59e0b)   // Ambar (-12 a -3 dB)
+                                            : juce::Colour(0xff22c55e);  // Verde señal optima
+
+            float sy = y + h - pad - (i + 1) * segH - i * gap;
+            g.setColour(lit ? segCol : segCol.darker(2.8f).withAlpha(0.45f));
+            g.fillRoundedRectangle(x + pad, sy, segW, segH, 1.2f * scale);
+        }
     };
 
-    drawMeter(16.0f * scale, 18.0f * scale, 5.0f * scale, 64.0f * scale, meterIn);
-    drawMeter((float)getWidth() - 21.0f * scale, 18.0f * scale, 5.0f * scale, 64.0f * scale, meterOut);
+    drawCompressorMeter(16.0f * scale, 14.0f * scale, 9.0f * scale, 70.0f * scale, meterIn);
+    drawCompressorMeter((float)getWidth() - 25.0f * scale, 14.0f * scale, 9.0f * scale, 70.0f * scale, meterOut);
 
     // Barra inferior
     const int bottomH = juce::roundToInt(44.0f * scale);
@@ -369,14 +389,14 @@ void RioaudioEditor::resized()
     inputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
     outputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
 
-    inputLabel.setBounds(S(26.0f), S(36.0f), S(64.0f), S(14.0f));
+    inputLabel.setBounds(S(30.0f), S(36.0f), S(64.0f), S(14.0f));
     inputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(48.0f), S(14.0f));
-    inputSlider.setBounds(S(26.0f), S(49.0f), S(64.0f), S(40.0f));
+    inputSlider.setBounds(S(30.0f), S(49.0f), S(64.0f), S(40.0f));
 
     // OUTPUT a la derecha
-    outputLabel.setBounds(getWidth() - S(90.0f), S(36.0f), S(64.0f), S(14.0f));
+    outputLabel.setBounds(getWidth() - S(94.0f), S(36.0f), S(64.0f), S(14.0f));
     outputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(48.0f), S(14.0f));
-    outputSlider.setBounds(getWidth() - S(90.0f), S(49.0f), S(64.0f), S(40.0f));
+    outputSlider.setBounds(getWidth() - S(94.0f), S(49.0f), S(64.0f), S(40.0f));
 
     // Fila superior de cabecera: 5 pestañas centradas + Oversampling a la derecha
     int tabW = S(112.0f);

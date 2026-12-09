@@ -203,7 +203,7 @@ public:
             { "CLASSIC TS", "TUBE OVERDRIVE", juce::Colour(0xff16a34a), juce::Colour(0xff14532d),
               juce::Colour(0xff86efac), juce::Colours::white, juce::Colour(0xff22c55e) },
             { "PRECISION", "MODERN DRIVE", juce::Colour(0xff181c24), juce::Colour(0xff0d1015),
-              juce::Colour(0xff38bdf8), juce::Colour(0xff38bdf8), juce::Colour(0xff38bdf8) },
+              juce::Colour(0xff38bdf8), juce::Colours::white, juce::Colour(0xff38bdf8) },
             { "CENTAUR", "GOLD OVERDRIVE", juce::Colour(0xffe6c775), juce::Colour(0xffb58d3d),
               juce::Colour(0xfffef08a), juce::Colour(0xff29140e), juce::Colour(0xffef4444) }
         };
