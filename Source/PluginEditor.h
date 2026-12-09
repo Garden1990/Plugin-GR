@@ -5,8 +5,10 @@
 #include "UI/PreFxViewComponent.h"
 #include "UI/AmpViewComponent.h"
 #include "UI/CabIRViewComponent.h"
+#include "UI/TunerComponent.h"
 
-class RioaudioEditor : public juce::AudioProcessorEditor
+class RioaudioEditor : public juce::AudioProcessorEditor,
+                       private juce::Timer
 {
 public:
     explicit RioaudioEditor(RioaudioProcessor&);
@@ -16,8 +18,11 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override;
     void setActiveTab(int index);
     void refreshCabIRView();
+    void refreshPresetsCombo();
+    void savePresetDialog();
     void openAudioSettingsIfStandalone();
     void installGlobalHoverHelp();
     void setHoverDescription(const juce::String& text);
@@ -32,6 +37,13 @@ private:
     juce::TextButton tabButtons[5];
     juce::Slider inputSlider, outputSlider;
     juce::Label inputLabel, outputLabel;
+
+    juce::TextButton prevPresetBtn { "<" };
+    juce::TextButton nextPresetBtn { ">" };
+    juce::ComboBox presetCombo;
+    juce::TextButton savePresetBtn { "Guardar" };
+    juce::Array<juce::File> presetFiles;
+
     juce::Label osLabel;
     juce::ComboBox osCombo;
 
@@ -41,15 +53,21 @@ private:
     PreFxViewComponent preFxView;
     AmpViewComponent ampView;
     CabIRViewComponent cabIrView;
+    TunerOverlayComponent tunerOverlay;
 
     std::unique_ptr<juce::FileChooser> folderChooser;
+    std::unique_ptr<juce::FileChooser> presetChooser;
 
+    juce::TextButton tunerBtn { "TUNER" };
     juce::TextButton audioSettingsBtn { "Audio Settings" };
     juce::Label helpDescriptionLabel;
     std::unique_ptr<juce::ResizableCornerComponent> resizerCorner;
     juce::ComponentBoundsConstrainer boundsConstrainer;
 
     std::vector<std::unique_ptr<HoverHelpBinder>> helpBinders;
+
+    float meterIn = 0.0f;
+    float meterOut = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioEditor)
 };

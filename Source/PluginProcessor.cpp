@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <cmath>
 
 RioaudioProcessor::RioaudioProcessor()
     : AudioProcessor(BusesProperties()
@@ -13,6 +14,8 @@ RioaudioProcessor::RioaudioProcessor()
     opts.osxLibrarySubFolder = "Application Support";
     appProperties = std::make_unique<juce::PropertiesFile>(opts);
 
+    auto docsDir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+
     auto savedFolder = appProperties->getValue("irFolder");
     if (savedFolder.isNotEmpty() && juce::File(savedFolder).isDirectory())
     {
@@ -20,16 +23,22 @@ RioaudioProcessor::RioaudioProcessor()
     }
     else
     {
-        irFolder = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                       .getChildFile("Rioaudio_IRs");
+        irFolder = docsDir.getChildFile("Rioaudio_IRs");
         irFolder.createDirectory();
     }
+
+    presetsFolder = docsDir.getChildFile("Rioaudio_Presets");
+    presetsFolder.createDirectory();
 
     rescanIRFolder();
 }
 
 void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
+    pitchRingBuffer.assign((size_t)juce::jmax(2048, (int)(currentSampleRate * 0.06)), 0.0f);
+    pitchWritePos = 0;
+
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = (juce::uint32)juce::jmax(64, samplesPerBlock);
@@ -60,12 +69,79 @@ bool RioaudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
     return true;
 }
 
+void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
+{
+    const int bufSize = (int)pitchRingBuffer.size();
+    if (bufSize < 512 || numSamples <= 0)
+        return;
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        pitchRingBuffer[(size_t)pitchWritePos] = samples[i];
+        pitchWritePos = (pitchWritePos + 1) % bufSize;
+    }
+
+    // Autocorrelacion rapida para afinador de guitarra/bajo (40 Hz - 1000 Hz)
+    const int minLag = juce::jmax(16, (int)(currentSampleRate / 1000.0));
+    const int maxLag = juce::jmin(bufSize / 2 - 1, (int)(currentSampleRate / 40.0));
+    if (maxLag <= minLag)
+        return;
+
+    const int window = maxLag;
+    float energy = 0.0f;
+    for (int i = 0; i < window; ++i)
+    {
+        float v = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
+        energy += v * v;
+    }
+
+    if (energy < 1e-4f)
+    {
+        detectedPitchHz.store(0.0f, std::memory_order_relaxed);
+        return;
+    }
+
+    int bestLag = -1;
+    float bestCorr = 0.0f;
+
+    for (int lag = minLag; lag <= maxLag; ++lag)
+    {
+        float corr = 0.0f;
+        for (int i = 0; i < window; i += 2)
+        {
+            float a = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
+            float b = pitchRingBuffer[(size_t)((pitchWritePos - window + i - lag + bufSize) % bufSize)];
+            corr += a * b;
+        }
+        if (corr > bestCorr)
+        {
+            bestCorr = corr;
+            bestLag = lag;
+        }
+    }
+
+    if (bestLag > 0 && bestCorr > energy * 0.25f)
+        detectedPitchHz.store((float)(currentSampleRate / (double)bestLag), std::memory_order_relaxed);
+}
+
 void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
+
+    const int numSamples = buffer.getNumSamples();
+    if (buffer.getNumChannels() > 0 && numSamples > 0)
+    {
+        float peakIn = buffer.getMagnitude(0, 0, numSamples);
+        if (buffer.getNumChannels() > 1)
+            peakIn = juce::jmax(peakIn, buffer.getMagnitude(1, 0, numSamples));
+        float prevIn = inputLevel.load(std::memory_order_relaxed);
+        inputLevel.store(peakIn > prevIn ? peakIn : prevIn * 0.88f, std::memory_order_relaxed);
+
+        analyzePitch(buffer.getReadPointer(0), numSamples);
+    }
 
     PreEffectsEngine::Params preParams;
     preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
@@ -140,6 +216,15 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
+
+    if (buffer.getNumChannels() > 0 && numSamples > 0)
+    {
+        float peakOut = buffer.getMagnitude(0, 0, numSamples);
+        if (buffer.getNumChannels() > 1)
+            peakOut = juce::jmax(peakOut, buffer.getMagnitude(1, 0, numSamples));
+        float prevOut = outputLevel.load(std::memory_order_relaxed);
+        outputLevel.store(peakOut > prevOut ? peakOut : prevOut * 0.88f, std::memory_order_relaxed);
+    }
 }
 
 void RioaudioProcessor::setIRFolder(const juce::File& folder)
@@ -163,6 +248,50 @@ void RioaudioProcessor::rescanIRFolder()
     }
 }
 
+juce::Array<juce::File> RioaudioProcessor::getAvailablePresets() const
+{
+    juce::Array<juce::File> files;
+    if (presetsFolder.isDirectory())
+    {
+        files = presetsFolder.findChildFiles(juce::File::findFiles, false, "*.rio");
+        files.sort();
+    }
+    return files;
+}
+
+void RioaudioProcessor::savePresetToFile(const juce::File& file)
+{
+    auto state = apvts.copyState();
+    state.setProperty("irPathA", irLoader.getCurrentFileA().getFullPathName(), nullptr);
+    state.setProperty("irPathB", irLoader.getCurrentFileB().getFullPathName(), nullptr);
+    state.setProperty("presetName", file.getFileNameWithoutExtension(), nullptr);
+    if (std::unique_ptr<juce::XmlElement> xml = state.createXml())
+    {
+        xml->writeTo(file);
+        currentPresetName = file.getFileNameWithoutExtension();
+    }
+}
+
+void RioaudioProcessor::loadPresetFromFile(const juce::File& file)
+{
+    if (!file.existsAsFile())
+        return;
+
+    if (std::unique_ptr<juce::XmlElement> xml = juce::XmlDocument::parse(file))
+    {
+        if (xml->hasTagName(apvts.state.getType()))
+        {
+            auto tree = juce::ValueTree::fromXml(*xml);
+            apvts.replaceState(tree);
+            juce::File fileA(tree.getProperty("irPathA").toString());
+            juce::File fileB(tree.getProperty("irPathB").toString());
+            if (fileA.existsAsFile()) loadIRSlotA(fileA);
+            if (fileB.existsAsFile()) loadIRSlotB(fileB);
+            currentPresetName = file.getFileNameWithoutExtension();
+        }
+    }
+}
+
 void RioaudioProcessor::loadIRSlotA(const juce::File& file) { irLoader.loadIR_A(file); }
 void RioaudioProcessor::loadIRSlotB(const juce::File& file) { irLoader.loadIR_B(file); }
 
@@ -181,6 +310,7 @@ void RioaudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty("irPathA", irLoader.getCurrentFileA().getFullPathName(), nullptr);
     state.setProperty("irPathB", irLoader.getCurrentFileB().getFullPathName(), nullptr);
+    state.setProperty("presetName", currentPresetName, nullptr);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
 }
@@ -192,6 +322,10 @@ void RioaudioProcessor::setStateInformation(const void* data, int sizeInBytes)
     {
         auto tree = juce::ValueTree::fromXml(*xmlState);
         apvts.replaceState(tree);
+
+        auto pName = tree.getProperty("presetName").toString();
+        if (pName.isNotEmpty())
+            currentPresetName = pName;
 
         juce::File fileA(tree.getProperty("irPathA").toString());
         juce::File fileB(tree.getProperty("irPathB").toString());

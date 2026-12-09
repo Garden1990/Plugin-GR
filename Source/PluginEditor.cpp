@@ -6,7 +6,11 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
       processor(p),
       preFxView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
       ampView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
-      cabIrView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); })
+      cabIrView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
+      tunerOverlay(
+          [this] { return processor.getDetectedPitchHz(); },
+          [this] { return processor.getInputLevel(); },
+          [this] { tunerOverlay.setVisible(false); tunerBtn.setToggleState(false, juce::dontSendNotification); })
 {
     setLookAndFeel(&lnf);
 
@@ -20,7 +24,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     resizerCorner = std::make_unique<juce::ResizableCornerComponent>(this, &boundsConstrainer);
     addAndMakeVisible(resizerCorner.get());
 
-    const char* tabNames[5] = { "1. PRE FX", "2. AMPS", "3. CAB / IR", "4. EQ 9-BAND", "5. POST FX" };
+    const char* tabNames[5] = { "PRE FX", "AMPS", "CAB / IR", "EQ 9-BAND", "POST FX" };
     for (int i = 0; i < 5; ++i)
     {
         tabButtons[i].setButtonText(tabNames[i]);
@@ -32,7 +36,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     auto setupRotary = [this](juce::Slider& s)
     {
         s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 62, 17);
+        s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 52, 14);
         s.setScrollWheelEnabled(true);
         addAndMakeVisible(s);
     };
@@ -41,19 +45,57 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     setupRotary(outputSlider);
     inputLabel.setText("INPUT", juce::dontSendNotification);
     inputLabel.setJustificationType(juce::Justification::centred);
-    inputLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+    inputLabel.setColour(juce::Label::textColourId, juce::Colour(0xffcbd5e1));
     outputLabel.setText("OUTPUT", juce::dontSendNotification);
     outputLabel.setJustificationType(juce::Justification::centred);
-    outputLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+    outputLabel.setColour(juce::Label::textColourId, juce::Colour(0xffcbd5e1));
     addAndMakeVisible(inputLabel);
     addAndMakeVisible(outputLabel);
 
     inputAtt  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::inputGain, inputSlider);
     outputAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::outputGain, outputSlider);
 
-    osLabel.setText("OVERSAMPLING", juce::dontSendNotification);
+    // Selector de Presets unificado en cabecera
+    addAndMakeVisible(prevPresetBtn);
+    addAndMakeVisible(presetCombo);
+    addAndMakeVisible(nextPresetBtn);
+    addAndMakeVisible(savePresetBtn);
+
+    presetCombo.setScrollWheelEnabled(true);
+    presetCombo.onChange = [this]
+    {
+        int id = presetCombo.getSelectedId();
+        if (id >= 2 && (id - 2) < presetFiles.size())
+        {
+            processor.loadPresetFromFile(presetFiles.getReference(id - 2));
+            refreshCabIRView();
+        }
+    };
+
+    prevPresetBtn.onClick = [this]
+    {
+        int count = presetCombo.getNumItems();
+        if (count <= 1) return;
+        int next = presetCombo.getSelectedItemIndex() - 1;
+        if (next < 1) next = count - 1;
+        presetCombo.setSelectedItemIndex(next, juce::sendNotificationSync);
+    };
+
+    nextPresetBtn.onClick = [this]
+    {
+        int count = presetCombo.getNumItems();
+        if (count <= 1) return;
+        int next = presetCombo.getSelectedItemIndex() + 1;
+        if (next >= count) next = 1;
+        presetCombo.setSelectedItemIndex(next, juce::sendNotificationSync);
+    };
+
+    savePresetBtn.onClick = [this] { savePresetDialog(); };
+    refreshPresetsCombo();
+
+    osLabel.setText("OS", juce::dontSendNotification);
     osLabel.setJustificationType(juce::Justification::centredRight);
-    osLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+    osLabel.setColour(juce::Label::textColourId, juce::Colour(0xffcbd5e1));
     addAndMakeVisible(osLabel);
 
     osCombo.addItemList({ "2x", "4x", "8x" }, 1);
@@ -100,6 +142,18 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
         }
     };
 
+    tunerBtn.setClickingTogglesState(true);
+    tunerBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff22c55e));
+    tunerBtn.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff0f172a));
+    tunerBtn.onClick = [this]
+    {
+        bool show = tunerBtn.getToggleState();
+        tunerOverlay.setVisible(show);
+        if (show)
+            tunerOverlay.toFront(true);
+    };
+    addAndMakeVisible(tunerBtn);
+
     addAndMakeVisible(audioSettingsBtn);
     audioSettingsBtn.onClick = [this] { openAudioSettingsIfStandalone(); };
 
@@ -108,14 +162,31 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(helpDescriptionLabel);
     setHoverDescription({});
 
+    addChildComponent(tunerOverlay);
+
     installGlobalHoverHelp();
     refreshCabIRView();
     setActiveTab(1);
+    startTimerHz(25);
 }
 
 RioaudioEditor::~RioaudioEditor()
 {
+    stopTimer();
     setLookAndFeel(nullptr);
+}
+
+void RioaudioEditor::timerCallback()
+{
+    float inL = processor.getInputLevel();
+    float outL = processor.getOutputLevel();
+    if (std::abs(inL - meterIn) > 0.005f || std::abs(outL - meterOut) > 0.005f)
+    {
+        meterIn = inL;
+        meterOut = outL;
+        const float scale = (float)getWidth() / (float)baseWidth;
+        repaint(0, 0, getWidth(), juce::roundToInt(96.0f * scale));
+    }
 }
 
 void RioaudioEditor::setHoverDescription(const juce::String& text)
@@ -135,16 +206,61 @@ void RioaudioEditor::installGlobalHoverHelp()
         helpBinders.push_back(std::move(b));
     };
 
-    addHelp(tabButtons[0], "1. PRE FX: Puerta de ruido y pedales previos (haz clic en el footswitch de cada pedal para activarlo).");
-    addHelp(tabButtons[1], "2. AMPS: Selecciona y ajusta los 9 amplificadores con su estetica y controles dedicados.");
-    addHelp(tabButtons[2], "3. CAB / IR: Cargador dual de impulsos con buscador, curva de frecuencia, HPF/LPF y alineacion.");
-    addHelp(tabButtons[3], "4. EQ 9-BAND: Ecualizador grafico de 9 bandas con filtros pasa-altos y pasa-bajos.");
-    addHelp(tabButtons[4], "5. POST FX: Efectos posteriores (Chorus, Delay, Reverb y Doubler estereo).");
+    addHelp(tabButtons[0], "PRE FX: Puerta de ruido y pedales previos (haz clic en el footswitch de cada pedal para activarlo).");
+    addHelp(tabButtons[1], "AMPS: Selecciona y ajusta los 9 amplificadores con su estetica y controles dedicados.");
+    addHelp(tabButtons[2], "CAB / IR: Cargador dual de impulsos con buscador, curva de frecuencia, HPF/LPF y alineacion.");
+    addHelp(tabButtons[3], "EQ 9-BAND: Ecualizador grafico de 9 bandas con filtros pasa-altos y pasa-bajos.");
+    addHelp(tabButtons[4], "POST FX: Efectos posteriores (Chorus, Delay, Reverb y Doubler estereo).");
+
+    addHelp(prevPresetBtn, "Preset anterior: Carga el preset guardado anterior.");
+    addHelp(nextPresetBtn, "Preset siguiente: Carga el siguiente preset guardado.");
+    addHelp(presetCombo,   "Presets: Selecciona tus sonidos guardados en Documentos/Rioaudio_Presets.");
+    addHelp(savePresetBtn, "Guardar Preset: Guarda toda la configuracion actual de pedales, ampli e IRs.");
 
     addHelp(inputSlider, "INPUT: Ajusta la ganancia de entrada antes de entrar al procesamiento de Rioaudio.");
     addHelp(outputSlider, "OUTPUT: Ajusta el nivel general de salida de Rioaudio.");
     addHelp(osCombo, "OVERSAMPLING: Elige 2x para baja latencia en directo o 4x / 8x para maxima definicion.");
+    addHelp(tunerBtn, "TUNER: Abre o cierra el afinador cromatico en tiempo real.");
     addHelp(audioSettingsBtn, "Audio Settings: Abre la configuracion de dispositivo de audio y tamaño de buffer en modo Standalone.");
+}
+
+void RioaudioEditor::refreshPresetsCombo()
+{
+    presetFiles = processor.getAvailablePresets();
+    presetCombo.clear(juce::dontSendNotification);
+    presetCombo.addItem(processor.getCurrentPresetName(), 1);
+
+    int id = 2;
+    int selectedId = 1;
+    for (const auto& f : presetFiles)
+    {
+        auto name = f.getFileNameWithoutExtension();
+        presetCombo.addItem(name, id);
+        if (name == processor.getCurrentPresetName())
+            selectedId = id;
+        ++id;
+    }
+    presetCombo.setSelectedId(selectedId, juce::dontSendNotification);
+}
+
+void RioaudioEditor::savePresetDialog()
+{
+    presetChooser = std::make_unique<juce::FileChooser>(
+        "Guardar Preset de Rioaudio (.rio)",
+        processor.getPresetsFolder().getChildFile("MiPreset.rio"),
+        "*.rio");
+
+    presetChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+        [this](const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult();
+            if (file != juce::File())
+            {
+                auto target = file.withFileExtension(".rio");
+                processor.savePresetToFile(target);
+                refreshPresetsCombo();
+            }
+        });
 }
 
 void RioaudioEditor::setActiveTab(int index)
@@ -187,30 +303,49 @@ void RioaudioEditor::paint(juce::Graphics& g)
     const float scale = (float)getWidth() / (float)baseWidth;
     SuiteLookAndFeel::drawPluginBackground(g, getLocalBounds());
 
-    const int topH = juce::roundToInt(128.0f * scale);
-    g.setColour(juce::Colour(0xff121622).withAlpha(0.58f));
+    // Cabecera compacta unificada (92px base) estilo estudio moderno
+    const int topH = juce::roundToInt(92.0f * scale);
+    g.setColour(juce::Colour(0xff0b0e17).withAlpha(0.76f));
     g.fillRect(0, 0, getWidth(), topH);
-    g.setColour(juce::Colours::white.withAlpha(0.22f));
+    g.setColour(juce::Colours::white.withAlpha(0.18f));
     g.fillRect(0, topH - 1, getWidth(), 1);
 
+    // Logo RIOAUDIO
     g.setColour(juce::Colours::white);
-    g.setFont(juce::FontOptions(19.0f * scale, juce::Font::bold));
-    g.drawText("RIOAUDIO", juce::roundToInt(20.0f * scale), juce::roundToInt(10.0f * scale),
-               juce::roundToInt(140.0f * scale), juce::roundToInt(28.0f * scale), juce::Justification::left);
+    g.setFont(juce::FontOptions(17.5f * scale, juce::Font::bold));
+    g.drawText("RIOAUDIO", juce::roundToInt(18.0f * scale), juce::roundToInt(10.0f * scale),
+               juce::roundToInt(125.0f * scale), juce::roundToInt(26.0f * scale), juce::Justification::left);
 
-    const int bottomH = juce::roundToInt(46.0f * scale);
+    // Vumetros finos verticales junto a INPUT y OUTPUT
+    auto drawMeter = [&](float x, float y, float w, float h, float level)
+    {
+        g.setColour(juce::Colour(0xff090d16));
+        g.fillRoundedRectangle(x, y, w, h, 2.5f * scale);
+        float norm = juce::jlimit(0.0f, 1.0f, std::sqrt(level));
+        float fillH = h * norm;
+        juce::Colour col = norm > 0.92f ? juce::Colour(0xffef4444)
+                                        : (norm > 0.72f ? juce::Colour(0xfff59e0b) : juce::Colour(0xff38bdf8));
+        g.setColour(col);
+        g.fillRoundedRectangle(x, y + (h - fillH), w, fillH, 2.5f * scale);
+    };
+
+    drawMeter(16.0f * scale, 18.0f * scale, 5.0f * scale, 64.0f * scale, meterIn);
+    drawMeter((float)getWidth() - 21.0f * scale, 18.0f * scale, 5.0f * scale, 64.0f * scale, meterOut);
+
+    // Barra inferior
+    const int bottomH = juce::roundToInt(44.0f * scale);
     auto bottomRect = juce::Rectangle<int>(0, getHeight() - bottomH, getWidth(), bottomH);
-    g.setColour(juce::Colour(0xff101522).withAlpha(0.84f));
+    g.setColour(juce::Colour(0xff0b0e17).withAlpha(0.86f));
     g.fillRect(bottomRect);
-    g.setColour(juce::Colours::white.withAlpha(0.32f));
-    g.fillRect(0, getHeight() - bottomH, getWidth(), 2);
+    g.setColour(juce::Colours::white.withAlpha(0.22f));
+    g.fillRect(0, getHeight() - bottomH, getWidth(), 1);
 
     if (activeTab > 2)
     {
         auto box = getLocalBounds().reduced(juce::roundToInt(120.0f * scale), juce::roundToInt(220.0f * scale)).toFloat();
-        g.setColour(juce::Colour(0xff121622).withAlpha(0.76f));
+        g.setColour(juce::Colour(0xff10141f).withAlpha(0.84f));
         g.fillRoundedRectangle(box, 12.0f * scale);
-        g.setColour(juce::Colours::white.withAlpha(0.28f));
+        g.setColour(juce::Colours::white.withAlpha(0.24f));
         g.drawRoundedRectangle(box, 12.0f * scale, 1.2f);
 
         g.setColour(juce::Colours::white);
@@ -226,42 +361,60 @@ void RioaudioEditor::resized()
     const float s = (float)getWidth() / (float)baseWidth;
     auto S = [s](float v) { return juce::roundToInt(v * s); };
 
-    const int topH = S(128.0f);
-    const int bottomH = S(46.0f);
+    const int topH = S(92.0f);
+    const int bottomH = S(44.0f);
 
-    int tabW = S(124.0f);
-    int startX = (getWidth() - tabW * 5) / 2;
-    for (int i = 0; i < 5; ++i)
-    {
-        tabButtons[i].setBounds(startX + i * tabW + S(4.0f), S(10.0f), tabW - S(8.0f), S(30.0f));
-    }
-
-    const float ioFont = juce::jlimit(9.5f, 17.0f, 11.5f * s);
+    // INPUT a la izquierda (integrado en la cabecera)
+    const float ioFont = juce::jlimit(9.0f, 15.0f, 10.2f * s);
     inputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
     outputLabel.setFont(juce::FontOptions(ioFont, juce::Font::bold));
 
-    inputLabel.setBounds(S(24.0f), S(42.0f), S(76.0f), S(18.0f));
-    inputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(56.0f), S(16.0f));
-    inputSlider.setBounds(S(24.0f), S(60.0f), S(76.0f), S(62.0f));
+    inputLabel.setBounds(S(26.0f), S(36.0f), S(64.0f), S(14.0f));
+    inputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(48.0f), S(14.0f));
+    inputSlider.setBounds(S(26.0f), S(49.0f), S(64.0f), S(40.0f));
 
-    outputLabel.setBounds(getWidth() - S(100.0f), S(42.0f), S(76.0f), S(18.0f));
-    outputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(56.0f), S(16.0f));
-    outputSlider.setBounds(getWidth() - S(100.0f), S(60.0f), S(76.0f), S(62.0f));
+    // OUTPUT a la derecha
+    outputLabel.setBounds(getWidth() - S(90.0f), S(36.0f), S(64.0f), S(14.0f));
+    outputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, S(48.0f), S(14.0f));
+    outputSlider.setBounds(getWidth() - S(90.0f), S(49.0f), S(64.0f), S(40.0f));
 
-    osLabel.setFont(juce::FontOptions(juce::jlimit(9.0f, 15.0f, 10.5f * s), juce::Font::bold));
-    osLabel.setBounds(getWidth() - S(245.0f), S(12.0f), S(100.0f), S(26.0f));
-    osCombo.setBounds(getWidth() - S(140.0f), S(12.0f), S(115.0f), S(26.0f));
+    // Fila superior de cabecera: 5 pestañas centradas + Oversampling a la derecha
+    int tabW = S(112.0f);
+    int startX = (getWidth() - tabW * 5) / 2;
+    for (int i = 0; i < 5; ++i)
+    {
+        tabButtons[i].setBounds(startX + i * tabW + S(3.0f), S(8.0f), tabW - S(6.0f), S(28.0f));
+    }
 
+    osLabel.setFont(juce::FontOptions(juce::jlimit(9.0f, 14.0f, 10.5f * s), juce::Font::bold));
+    osLabel.setBounds(getWidth() - S(162.0f), S(9.0f), S(30.0f), S(26.0f));
+    osCombo.setBounds(getWidth() - S(128.0f), S(9.0f), S(102.0f), S(26.0f));
+
+    // Fila inferior de cabecera: Selector de Presets centrado (< [Preset] > Guardar)
+    int presetBarW = S(360.0f);
+    int presetX = (getWidth() - presetBarW) / 2;
+    int presetY = S(48.0f);
+    int presetH = S(28.0f);
+    prevPresetBtn.setBounds(presetX, presetY, S(30.0f), presetH);
+    presetCombo.setBounds(presetX + S(34.0f), presetY, S(214.0f), presetH);
+    nextPresetBtn.setBounds(presetX + S(252.0f), presetY, S(30.0f), presetH);
+    savePresetBtn.setBounds(presetX + S(288.0f), presetY, S(72.0f), presetH);
+
+    // Area central de modulos
     auto centerArea = juce::Rectangle<int>(0, topH + S(2.0f), getWidth(), getHeight() - topH - bottomH - S(4.0f));
     preFxView.setBounds(centerArea);
     ampView.setBounds(centerArea);
     cabIrView.setBounds(centerArea);
 
-    int botY = getHeight() - bottomH + S(8.0f);
-    int botH = bottomH - S(16.0f);
-    audioSettingsBtn.setBounds(S(14.0f), botY, S(148.0f), botH);
-    helpDescriptionLabel.setFont(juce::FontOptions(juce::jlimit(12.0f, 22.0f, 15.5f * s), juce::Font::bold));
-    helpDescriptionLabel.setBounds(S(174.0f), botY, getWidth() - S(212.0f), botH);
+    // Barra inferior: TUNER + Audio Settings + Ayuda contextual
+    int botY = getHeight() - bottomH + S(7.0f);
+    int botH = bottomH - S(14.0f);
+    tunerBtn.setBounds(S(14.0f), botY, S(86.0f), botH);
+    audioSettingsBtn.setBounds(S(108.0f), botY, S(136.0f), botH);
+    helpDescriptionLabel.setFont(juce::FontOptions(juce::jlimit(11.5f, 20.0f, 14.5f * s), juce::Font::bold));
+    helpDescriptionLabel.setBounds(S(256.0f), botY, getWidth() - S(290.0f), botH);
+
+    tunerOverlay.setBounds(getLocalBounds());
 
     if (resizerCorner != nullptr)
         resizerCorner->setBounds(getWidth() - S(22.0f), getHeight() - S(22.0f), S(22.0f), S(22.0f));

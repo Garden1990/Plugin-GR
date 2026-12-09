@@ -123,6 +123,7 @@ public:
                 };
                 hoverCallback(hit >= 0 ? juce::String(msgs[hit]) : juce::String());
             }
+            repaint();
         }
     }
 
@@ -133,6 +134,7 @@ public:
             hoveredFootswitch = -1;
             if (hoverCallback)
                 hoverCallback({});
+            repaint();
         }
     }
 
@@ -161,17 +163,18 @@ public:
         const float h = (float)getHeight();
         const float s = w / 1060.0f;
 
-        // Bandeja/pedalboard translúcida sobre el degradado lila -> azul cielo
-        auto boardRect = getLocalBounds().reduced(juce::roundToInt(18.0f * s), juce::roundToInt(8.0f * s)).toFloat();
-        g.setColour(juce::Colour(0xff0b0e17).withAlpha(0.32f));
+        // Railes metalicos de pedalera mas compactos dejando respirar el degradado
+        const float boardTop = h * 0.12f;
+        const float boardBot = h * 0.88f;
+        auto boardRect = juce::Rectangle<float>(22.0f * s, boardTop, w - 44.0f * s, boardBot - boardTop);
+        g.setColour(juce::Colour(0xff080b12).withAlpha(0.36f));
         g.fillRoundedRectangle(boardRect, 14.0f * s);
-        g.setColour(juce::Colours::white.withAlpha(0.22f));
-        g.drawRoundedRectangle(boardRect, 14.0f * s, 1.2f * s);
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.drawRoundedRectangle(boardRect, 14.0f * s, 1.0f * s);
 
-        // Railes de pedalera horizontales
-        g.setColour(juce::Colour(0xff0f172a).withAlpha(0.55f));
-        g.fillRect(26.0f * s, h * 0.24f, w - 52.0f * s, 14.0f * s);
-        g.fillRect(26.0f * s, h * 0.72f, w - 52.0f * s, 14.0f * s);
+        g.setColour(juce::Colour(0xff0f172a).withAlpha(0.65f));
+        g.fillRect(28.0f * s, h * 0.27f, w - 56.0f * s, 12.0f * s);
+        g.fillRect(28.0f * s, h * 0.71f, w - 56.0f * s, 12.0f * s);
 
         const bool onStates[5] = {
             apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f,
@@ -194,11 +197,11 @@ public:
 
         const PedalVisual styles[5] = {
             { "NOISE GATE", "SMART SILENCER", juce::Colour(0xff232730), juce::Colour(0xff13151a),
-              juce::Colour(0xff38bdf8), juce::Colours::white, juce::Colour(0xffef4444) },
+              juce::Colour(0xff38bdf8), juce::Colours::white, juce::Colour(0xff38bdf8) },
             { "DYNA COMP", "STUDIO COMPRESSOR", juce::Colour(0xffdc2626), juce::Colour(0xff991b1b),
               juce::Colour(0xfffca5a5), juce::Colours::white, juce::Colour(0xffef4444) },
             { "CLASSIC TS", "TUBE OVERDRIVE", juce::Colour(0xff16a34a), juce::Colour(0xff14532d),
-              juce::Colour(0xff86efac), juce::Colours::white, juce::Colour(0xffef4444) },
+              juce::Colour(0xff86efac), juce::Colours::white, juce::Colour(0xff22c55e) },
             { "PRECISION", "MODERN DRIVE", juce::Colour(0xff181c24), juce::Colour(0xff0d1015),
               juce::Colour(0xff38bdf8), juce::Colour(0xff38bdf8), juce::Colour(0xff38bdf8) },
             { "CENTAUR", "GOLD OVERDRIVE", juce::Colour(0xffe6c775), juce::Colour(0xffb58d3d),
@@ -214,7 +217,7 @@ public:
             {
                 auto nextBox = getPedalRect(i + 1).toFloat();
                 float yCable = box.getCentreY();
-                g.setColour(juce::Colours::black.withAlpha(0.75f));
+                g.setColour(juce::Colours::black.withAlpha(0.82f));
                 g.fillRect(box.getRight() - 2.0f, yCable - 4.0f * s, (nextBox.getX() - box.getRight()) + 4.0f, 8.0f * s);
                 g.setColour(juce::Colour(0xffcbd5e1));
                 g.fillRect(box.getRight(), yCable - 7.0f * s, 5.0f * s, 14.0f * s);
@@ -226,14 +229,14 @@ public:
     void resized() override
     {
         const float s = (float)getWidth() / 1060.0f;
-        const float labelFont = juce::jlimit(8.5f, 16.0f, 10.5f * s);
+        const float labelFont = juce::jlimit(8.5f, 15.5f, 10.2f * s);
         const int tbW = juce::roundToInt(44.0f * s);
         const int tbH = juce::roundToInt(14.0f * s);
 
         auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot)
         {
             lb.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            lb.setBounds(slot.removeFromTop(juce::roundToInt(15.0f * s)));
+            lb.setBounds(slot.removeFromTop(juce::roundToInt(14.0f * s)));
             sl.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
             sl.setBounds(slot);
         };
@@ -241,11 +244,11 @@ public:
         // PEDAL 0: NOISE GATE
         {
             auto b = getPedalRect(0);
-            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(12.0f * s));
-            inner.removeFromTop(juce::roundToInt(52.0f * s));
-            inner.removeFromBottom(juce::roundToInt(74.0f * s));
+            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(10.0f * s));
+            inner.removeFromTop(juce::roundToInt(46.0f * s));
+            inner.removeFromBottom(juce::roundToInt(68.0f * s));
 
-            auto row = inner.removeFromTop(juce::roundToInt(100.0f * s));
+            auto row = inner.removeFromTop(juce::roundToInt(92.0f * s));
             int halfW = row.getWidth() / 2;
             cfgKnobLayout(gateThreshSlider, gateThreshLabel, row.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(gateRelSlider,    gateRelLabel,    row.reduced(2));
@@ -254,69 +257,69 @@ public:
         // PEDAL 1: COMPRESSOR
         {
             auto b = getPedalRect(1);
-            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(12.0f * s));
-            inner.removeFromTop(juce::roundToInt(52.0f * s));
-            inner.removeFromBottom(juce::roundToInt(74.0f * s));
+            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(10.0f * s));
+            inner.removeFromTop(juce::roundToInt(46.0f * s));
+            inner.removeFromBottom(juce::roundToInt(68.0f * s));
 
-            auto row = inner.removeFromTop(juce::roundToInt(92.0f * s));
+            auto row = inner.removeFromTop(juce::roundToInt(84.0f * s));
             int halfW = row.getWidth() / 2;
             cfgKnobLayout(compAmtSlider, compAmtLabel, row.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(compLvlSlider, compLvlLabel, row.reduced(2));
 
-            inner.removeFromTop(juce::roundToInt(8.0f * s));
-            compSnappyBtn.setBounds(inner.removeFromTop(juce::roundToInt(26.0f * s)).reduced(juce::roundToInt(22.0f * s), 0));
+            inner.removeFromTop(juce::roundToInt(6.0f * s));
+            compSnappyBtn.setBounds(inner.removeFromTop(juce::roundToInt(24.0f * s)).reduced(juce::roundToInt(20.0f * s), 0));
         }
 
         // PEDAL 2: CLASSIC TS
         {
             auto b = getPedalRect(2);
-            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(12.0f * s));
-            inner.removeFromTop(juce::roundToInt(50.0f * s));
-            inner.removeFromBottom(juce::roundToInt(74.0f * s));
+            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(10.0f * s));
+            inner.removeFromTop(juce::roundToInt(44.0f * s));
+            inner.removeFromBottom(juce::roundToInt(68.0f * s));
 
-            auto topRow = inner.removeFromTop(juce::roundToInt(86.0f * s));
+            auto topRow = inner.removeFromTop(juce::roundToInt(78.0f * s));
             int halfW = topRow.getWidth() / 2;
             cfgKnobLayout(tsDriveSlider, tsDriveLabel, topRow.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(tsLevelSlider, tsLevelLabel, topRow.reduced(2));
 
-            auto midRow = inner.removeFromTop(juce::roundToInt(82.0f * s));
+            auto midRow = inner.removeFromTop(juce::roundToInt(76.0f * s));
             cfgKnobLayout(tsToneSlider, tsToneLabel, midRow.withSizeKeepingCentre(halfW, midRow.getHeight()).reduced(2));
         }
 
         // PEDAL 3: PRECISION DRIVE
         {
             auto b = getPedalRect(3);
-            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(12.0f * s));
-            inner.removeFromTop(juce::roundToInt(50.0f * s));
-            inner.removeFromBottom(juce::roundToInt(74.0f * s));
+            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(10.0f * s));
+            inner.removeFromTop(juce::roundToInt(44.0f * s));
+            inner.removeFromBottom(juce::roundToInt(68.0f * s));
 
-            auto topRow = inner.removeFromTop(juce::roundToInt(84.0f * s));
+            auto topRow = inner.removeFromTop(juce::roundToInt(78.0f * s));
             int halfW = topRow.getWidth() / 2;
             cfgKnobLayout(precDriveSlider, precDriveLabel, topRow.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(precVolSlider,   precVolLabel,   topRow.reduced(2));
 
-            auto botRow = inner.removeFromTop(juce::roundToInt(84.0f * s));
+            auto botRow = inner.removeFromTop(juce::roundToInt(76.0f * s));
             cfgKnobLayout(precBrightSlider, precBrightLabel, botRow.removeFromLeft(halfW).reduced(2));
 
             auto attSlot = botRow.reduced(2);
             precAttackLabel.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            precAttackLabel.setBounds(attSlot.removeFromTop(juce::roundToInt(15.0f * s)));
-            precAttackCombo.setBounds(attSlot.withSizeKeepingCentre(attSlot.getWidth(), juce::roundToInt(26.0f * s)));
+            precAttackLabel.setBounds(attSlot.removeFromTop(juce::roundToInt(14.0f * s)));
+            precAttackCombo.setBounds(attSlot.withSizeKeepingCentre(attSlot.getWidth(), juce::roundToInt(24.0f * s)));
         }
 
         // PEDAL 4: KLON CENTAUR
         {
             auto b = getPedalRect(4);
-            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(12.0f * s));
-            inner.removeFromTop(juce::roundToInt(50.0f * s));
-            inner.removeFromBottom(juce::roundToInt(74.0f * s));
+            auto inner = b.reduced(juce::roundToInt(12.0f * s), juce::roundToInt(10.0f * s));
+            inner.removeFromTop(juce::roundToInt(44.0f * s));
+            inner.removeFromBottom(juce::roundToInt(68.0f * s));
 
-            auto topRow = inner.removeFromTop(juce::roundToInt(86.0f * s));
+            auto topRow = inner.removeFromTop(juce::roundToInt(78.0f * s));
             int halfW = topRow.getWidth() / 2;
             cfgKnobLayout(klonGainSlider,   klonGainLabel,   topRow.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(klonOutputSlider, klonOutputLabel, topRow.reduced(2));
 
-            auto midRow = inner.removeFromTop(juce::roundToInt(82.0f * s));
+            auto midRow = inner.removeFromTop(juce::roundToInt(76.0f * s));
             cfgKnobLayout(klonTrebleSlider, klonTrebleLabel, midRow.withSizeKeepingCentre(halfW, midRow.getHeight()).reduced(2));
         }
     }
@@ -326,11 +329,12 @@ private:
     {
         const float w = (float)getWidth();
         const float h = (float)getHeight();
-        const float marginX = w * 0.026f;
-        const float gap = w * 0.015f;
+        const float marginX = w * 0.032f;
+        const float gap = w * 0.016f;
         const float pedalW = (w - marginX * 2.0f - gap * 4.0f) / 5.0f;
-        const float pedalY = h * 0.05f;
-        const float pedalH = h * 0.90f;
+        // Proporciones mas compactas y reales sobre la pedalera
+        const float pedalY = h * 0.09f;
+        const float pedalH = h * 0.82f;
 
         return juce::Rectangle<float>(marginX + index * (pedalW + gap), pedalY, pedalW, pedalH).toNearestInt();
     }
@@ -339,11 +343,11 @@ private:
     {
         const float s = (float)getWidth() / 1060.0f;
         auto box = getPedalRect(index).toFloat();
-        auto footArea = box.reduced(14.0f * s, 10.0f * s).removeFromBottom(82.0f * s);
+        auto footArea = box.reduced(14.0f * s, 8.0f * s).removeFromBottom(74.0f * s);
         const float swR = 16.0f * s;
-        const float swCy = footArea.getY() + 38.0f * s;
+        const float swCy = footArea.getY() + 34.0f * s;
         const float swCx = footArea.getCentreX();
-        return juce::Rectangle<float>(swCx - swR * 1.3f, swCy - swR * 1.3f, swR * 2.6f, swR * 2.6f);
+        return juce::Rectangle<float>(swCx - swR * 1.35f, swCy - swR * 1.35f, swR * 2.7f, swR * 2.7f);
     }
 
     int hitTestFootswitch(juce::Point<float> pt) const
@@ -359,21 +363,21 @@ private:
     {
         const float corner = 12.0f * s;
 
-        g.setColour(juce::Colours::black.withAlpha(0.65f));
-        g.fillRoundedRectangle(box.translated(3.0f * s, 6.0f * s), corner);
+        // Sombra paralela profunda sobre la pedalboard
+        g.setColour(juce::Colours::black.withAlpha(0.72f));
+        g.fillRoundedRectangle(box.translated(4.0f * s, 8.0f * s), corner);
 
         juce::ColourGradient grad(st.bodyTop, box.getX(), box.getY(),
                                   st.bodyBot, box.getX(), box.getBottom(), false);
         g.setGradientFill(grad);
         g.fillRoundedRectangle(box, corner);
 
-        g.setColour(st.borderCol.withAlpha(isOn ? 0.92f : 0.35f));
+        g.setColour(st.borderCol.withAlpha(isOn ? 0.95f : 0.30f));
         g.drawRoundedRectangle(box.reduced(1.0f), corner, 1.6f * s);
 
-        // Atenuación visual sutil cuando el pedal está en bypass
         if (!isOn)
         {
-            g.setColour(juce::Colours::black.withAlpha(0.22f));
+            g.setColour(juce::Colours::black.withAlpha(0.28f));
             g.fillRoundedRectangle(box.reduced(2.0f), corner);
         }
 
@@ -384,28 +388,29 @@ private:
         SuiteLookAndFeel::drawScrew(g, box.getX() + scrOff,     box.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, box.getRight() - scrOff, box.getBottom() - scrOff, scrR);
 
-        auto header = box.reduced(14.0f * s, 10.0f * s).removeFromTop(38.0f * s);
+        auto header = box.reduced(14.0f * s, 8.0f * s).removeFromTop(36.0f * s);
         g.setColour(st.titleCol);
-        g.setFont(juce::FontOptions(juce::jlimit(11.0f, 20.0f, 14.5f * s), juce::Font::bold));
-        g.drawText(st.title, header.removeFromTop(22.0f * s).toNearestInt(), juce::Justification::centred);
+        g.setFont(juce::FontOptions(juce::jlimit(11.0f, 19.0f, 14.2f * s), juce::Font::bold));
+        g.drawText(st.title, header.removeFromTop(20.0f * s).toNearestInt(), juce::Justification::centred);
 
         g.setColour(st.titleCol.withAlpha(0.78f));
-        g.setFont(juce::FontOptions(juce::jlimit(8.0f, 13.0f, 9.2f * s), juce::Font::bold));
+        g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.5f, 9.0f * s), juce::Font::bold));
         g.drawText(st.subtitle, header.toNearestInt(), juce::Justification::centred);
 
-        auto footArea = box.reduced(14.0f * s, 10.0f * s).removeFromBottom(82.0f * s);
-        g.setColour(juce::Colours::black.withAlpha(0.28f));
+        auto footArea = box.reduced(14.0f * s, 8.0f * s).removeFromBottom(74.0f * s);
+        g.setColour(juce::Colours::black.withAlpha(0.32f));
         g.fillRoundedRectangle(footArea, 8.0f * s);
 
-        SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 13.0f * s, 4.6f * s, isOn, st.ledCol);
+        // LED con brillo y halo
+        SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 12.0f * s, 4.6f * s, isOn, st.ledCol);
 
-        const float swR = 14.0f * s;
-        const float swCy = footArea.getY() + 38.0f * s;
+        const float swR = 13.5f * s;
+        const float swCy = footArea.getY() + 34.0f * s;
         const float swCx = footArea.getCentreX();
 
         if (isHovered)
         {
-            g.setColour(juce::Colours::white.withAlpha(0.25f));
+            g.setColour(juce::Colours::white.withAlpha(0.28f));
             g.fillEllipse(swCx - swR * 1.45f, swCy - swR * 1.45f, swR * 2.9f, swR * 2.9f);
         }
 
@@ -421,7 +426,7 @@ private:
         g.setGradientFill(swGrad);
         g.fillEllipse(swCx - swR, swCy - swR + pressOffset, swR * 2.0f, swR * 2.0f);
 
-        g.setColour(isOn ? st.ledCol.brighter(0.3f) : st.titleCol.withAlpha(0.65f));
+        g.setColour(isOn ? st.ledCol.brighter(0.35f) : st.titleCol.withAlpha(0.65f));
         g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.0f, 9.0f * s), juce::Font::bold));
         g.drawText(isOn ? "ON" : "BYPASS", footArea.removeFromBottom(14.0f * s).toNearestInt(), juce::Justification::centred);
     }

@@ -1,5 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <atomic>
+#include <vector>
 #include "Parameters/ParameterLayout.h"
 #include "DSP/PreEffectsEngine.h"
 #include "DSP/DualIRLoader.h"
@@ -46,15 +48,40 @@ public:
     DualIRLoader::IRSlotInfo getIRSlotInfoA() const { return irLoader.getSlotInfoA(); }
     DualIRLoader::IRSlotInfo getIRSlotInfoB() const { return irLoader.getSlotInfoB(); }
 
+    // Presets
+    juce::File getPresetsFolder() const { return presetsFolder; }
+    juce::Array<juce::File> getAvailablePresets() const;
+    void savePresetToFile(const juce::File& file);
+    void loadPresetFromFile(const juce::File& file);
+    juce::String getCurrentPresetName() const { return currentPresetName; }
+    void setCurrentPresetName(const juce::String& name) { currentPresetName = name; }
+
+    // Medidores y Afinador
+    float getInputLevel() const noexcept { return inputLevel.load(std::memory_order_relaxed); }
+    float getOutputLevel() const noexcept { return outputLevel.load(std::memory_order_relaxed); }
+    float getDetectedPitchHz() const noexcept { return detectedPitchHz.load(std::memory_order_relaxed); }
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:
+    void analyzePitch(const float* samples, int numSamples);
+
     PreEffectsEngine preFxEngine;
     AmpEngine ampEngine;
     DualIRLoader irLoader;
     juce::File irFolder;
+    juce::File presetsFolder;
+    juce::String currentPresetName { "Default Crunch" };
     juce::Array<juce::File> availableIRFiles;
     std::unique_ptr<juce::PropertiesFile> appProperties;
+
+    std::atomic<float> inputLevel { 0.0f };
+    std::atomic<float> outputLevel { 0.0f };
+    std::atomic<float> detectedPitchHz { 0.0f };
+
+    double currentSampleRate = 44100.0;
+    std::vector<float> pitchRingBuffer;
+    int pitchWritePos = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioProcessor)
 };

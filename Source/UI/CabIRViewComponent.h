@@ -446,6 +446,41 @@ private:
 
         g.setColour(accent);
         g.strokePath(strokePath, juce::PathStrokeType(2.0f * s));
+
+        // Curva superpuesta de cortes HPF y LPF en tiempo real
+        const float hpfHz = (float)sl.hpfSlider.getValue();
+        const float lpfHz = (float)sl.lpfSlider.getValue();
+        const float minLog = std::log10(20.0f);
+        const float maxLog = std::log10(20000.0f);
+
+        juce::Path filterPath;
+        const int steps = 80;
+        for (int i = 0; i <= steps; ++i)
+        {
+            const float normX = (float)i / (float)steps;
+            const float freq = std::pow(10.0f, minLog + normX * (maxLog - minLog));
+            float mag = 1.0f;
+            if (hpfHz > 21.0f)
+            {
+                float r = hpfHz / freq;
+                mag *= 1.0f / std::sqrt(1.0f + r * r * r * r);
+            }
+            if (lpfHz < 19900.0f)
+            {
+                float r = freq / lpfHz;
+                mag *= 1.0f / std::sqrt(1.0f + r * r * r * r);
+            }
+
+            const float fx = box.getX() + padX + w * normX;
+            const float fy = box.getBottom() - padY - h * (0.12f + 0.78f * mag);
+            if (i == 0)
+                filterPath.startNewSubPath(fx, fy);
+            else
+                filterPath.lineTo(fx, fy);
+        }
+
+        g.setColour(juce::Colour(0xfffbbf24).withAlpha(0.82f));
+        g.strokePath(filterPath, juce::PathStrokeType(1.5f * s));
     }
 
     void parameterChanged(const juce::String& paramID, float newValue) override

@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
+#include <cmath>
 
 class SuiteLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -9,39 +10,55 @@ public:
 
     SuiteLookAndFeel()
     {
-        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff6d5dfc));
+        setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff141124));
         setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
         setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff272b33));
         setColour(juce::Slider::thumbColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxTextColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff141824).withAlpha(0.92f));
+        setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff10141f).withAlpha(0.94f));
         setColour(juce::ComboBox::textColourId, juce::Colours::white);
-        setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff93c5fd).withAlpha(0.55f));
-        setColour(juce::TextButton::buttonColourId, juce::Colour(0xff171c2b).withAlpha(0.92f));
+        setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff7dd3fc).withAlpha(0.45f));
+        setColour(juce::TextButton::buttonColourId, juce::Colour(0xff141926).withAlpha(0.92f));
         setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
-        setColour(juce::TextButton::textColourOffId, juce::Colour(0xfff1f5f9));
+        setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe2e8f0));
         setColour(juce::TextButton::textColourOnId, juce::Colours::white);
     }
 
     static void drawPluginBackground(juce::Graphics& g, juce::Rectangle<int> bounds)
     {
         auto b = bounds.toFloat();
-        // Degradado suave de lila (arriba) a azul cielo (abajo)
-        juce::Colour topLilac(0xff6f4ef2);
-        juce::Colour midVioletBlue(0xff5b7cf7);
-        juce::Colour botSkyBlue(0xff38bdf8);
 
-        juce::ColourGradient grad(topLilac, b.getCentreX(), b.getY(),
-                                  botSkyBlue, b.getCentreX(), b.getBottom(), false);
-        grad.addColour(0.48, midVioletBlue);
+        // Degradado horizontal morado oscuro -> cian apagado -> azul petroleo (oscurecido ~45% para contraste pro)
+        juce::Colour leftPurple(0xff34144b);
+        juce::Colour midTeal(0xff2c5866);
+        juce::Colour rightPetrol(0xff123c5c);
+
+        juce::ColourGradient grad(leftPurple, b.getX(), b.getCentreY(),
+                                  rightPetrol, b.getRight(), b.getCentreY(), false);
+        grad.addColour(0.48, midTeal);
         g.setGradientFill(grad);
         g.fillRect(b);
 
-        // Brillo superior sutil y profundidad lateral para dar aire de estudio moderno
-        juce::ColourGradient topGlow(juce::Colours::white.withAlpha(0.14f), b.getCentreX(), b.getY(),
-                                     juce::Colours::transparentBlack, b.getCentreX(), b.getY() + b.getHeight() * 0.35f, false);
-        g.setGradientFill(topGlow);
+        // Trama geometrica sutil inspirada en la textura de fondo
+        g.saveState();
+        const float cell = juce::jmax(54.0f, b.getWidth() / 13.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.045f));
+        for (float gx = b.getX(); gx <= b.getRight() + cell; gx += cell)
+        {
+            for (float gy = b.getY(); gy <= b.getBottom() + cell; gy += cell)
+            {
+                g.drawEllipse(gx - cell * 0.5f, gy - cell * 0.5f, cell, cell, 0.9f);
+                g.drawLine(gx - cell * 0.35f, gy, gx + cell * 0.35f, gy, 0.7f);
+                g.drawLine(gx, gy - cell * 0.35f, gx, gy + cell * 0.35f, 0.7f);
+            }
+        }
+        g.restoreState();
+
+        // Vineta oscura perimetral para que pedales y cabezal resalten en primer plano
+        juce::ColourGradient vignette(juce::Colours::transparentBlack, b.getCentreX(), b.getCentreY(),
+                                      juce::Colour(0xff070910).withAlpha(0.68f), b.getX(), b.getY(), true);
+        g.setGradientFill(vignette);
         g.fillRect(b);
     }
 
@@ -60,13 +77,13 @@ public:
 
         const float strokeW = juce::jmax(1.8f, radius * 0.085f);
 
-        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.setColour(juce::Colours::black.withAlpha(0.62f));
         g.fillEllipse(cx - radius + radius * 0.08f, cy - radius + radius * 0.16f, radius * 2.0f, radius * 2.0f);
 
         juce::Path trackArc;
         trackArc.addCentredArc(cx, cy, radius + strokeW * 0.9f, radius + strokeW * 0.9f, 0.0f,
                              rotaryStartAngle, rotaryEndAngle, true);
-        g.setColour(juce::Colours::black.withAlpha(0.35f));
+        g.setColour(juce::Colours::black.withAlpha(0.42f));
         g.strokePath(trackArc, juce::PathStrokeType(strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         auto accent = slider.findColour(juce::Slider::rotarySliderFillColourId);
@@ -133,22 +150,25 @@ public:
     static void drawHardwareLed(juce::Graphics& g, float cx, float cy, float r, bool isOn, juce::Colour onColor)
     {
         g.setColour(juce::Colour(0xff94a3b8));
-        g.fillEllipse(cx - r * 1.35f, cy - r * 1.35f, r * 2.7f, r * 2.7f);
-        g.setColour(juce::Colour(0xff1e293b));
-        g.fillEllipse(cx - r * 1.12f, cy - r * 1.12f, r * 2.24f, r * 2.24f);
+        g.fillEllipse(cx - r * 1.38f, cy - r * 1.38f, r * 2.76f, r * 2.76f);
+        g.setColour(juce::Colour(0xff0f172a));
+        g.fillEllipse(cx - r * 1.14f, cy - r * 1.14f, r * 2.28f, r * 2.28f);
 
         if (isOn)
         {
-            g.setColour(onColor.withAlpha(0.35f));
-            g.fillEllipse(cx - r * 2.2f, cy - r * 2.2f, r * 4.4f, r * 4.4f);
-            g.setColour(onColor);
+            // Doble halo luminoso realista cuando esta activo
+            g.setColour(onColor.withAlpha(0.24f));
+            g.fillEllipse(cx - r * 3.1f, cy - r * 3.1f, r * 6.2f, r * 6.2f);
+            g.setColour(onColor.withAlpha(0.48f));
+            g.fillEllipse(cx - r * 2.0f, cy - r * 2.0f, r * 4.0f, r * 4.0f);
+            g.setColour(onColor.brighter(0.25f));
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.8f));
-            g.fillEllipse(cx - r * 0.45f, cy - r * 0.55f, r * 0.55f, r * 0.45f);
+            g.setColour(juce::Colours::white.withAlpha(0.92f));
+            g.fillEllipse(cx - r * 0.45f, cy - r * 0.55f, r * 0.6f, r * 0.5f);
         }
         else
         {
-            g.setColour(onColor.darker(2.4f).withAlpha(0.75f));
+            g.setColour(onColor.darker(2.6f).withAlpha(0.75f));
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
         }
     }
