@@ -24,9 +24,9 @@ jobs:
 
       - name: Package Artifacts
         run: |
-          mkdir dist
-          cp -r build/GardenAmpSuite_artefacts/Release/VST3/* dist/
-          cp -r build/GardenAmpSuite_artefacts/Release/Standalone/* dist/
+        mkdir dist
+        cp -r build/GardenAmpSuite_artefacts/VST3/* dist/
+        cp -r build/GardenAmpSuite_artefacts/Standalone/* dist/
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
