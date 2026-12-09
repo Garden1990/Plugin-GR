@@ -245,8 +245,44 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     eqEngine.process(buffer, eqParams);
 
-    // 5. Doubler Stereo (barra superior)
+    // 5. Post FX (Delay -> Reverb -> Chorus) + Doubler Stereo
     PostEffectsEngine::Params postParams;
+
+    double hostBpm = 120.0;
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+            if (auto bpmOpt = pos->getBpm())
+                hostBpm = *bpmOpt;
+    }
+    postParams.hostBpm = hostBpm;
+
+    postParams.delayOn       = apvts.getRawParameterValue(ParamIDs::delayEnabled)->load() > 0.5f;
+    postParams.delayMode     = (int)apvts.getRawParameterValue(ParamIDs::delayMode)->load();
+    postParams.delaySync     = apvts.getRawParameterValue(ParamIDs::delaySync)->load() > 0.5f;
+    postParams.delayTimeMs   = apvts.getRawParameterValue(ParamIDs::delayTimeMs)->load();
+    postParams.delaySyncDiv  = (int)apvts.getRawParameterValue(ParamIDs::delaySyncDiv)->load();
+    postParams.delayFeedback = apvts.getRawParameterValue(ParamIDs::delayFeedback)->load();
+    postParams.delayTone     = apvts.getRawParameterValue(ParamIDs::delayTone)->load();
+    postParams.delayMod      = apvts.getRawParameterValue(ParamIDs::delayMod)->load();
+    postParams.delayMix      = apvts.getRawParameterValue(ParamIDs::delayMix)->load();
+    postParams.delayPingPong = apvts.getRawParameterValue(ParamIDs::delayPingPong)->load() > 0.5f;
+
+    postParams.reverbOn         = apvts.getRawParameterValue(ParamIDs::reverbEnabled)->load() > 0.5f;
+    postParams.reverbType       = (int)apvts.getRawParameterValue(ParamIDs::reverbType)->load();
+    postParams.reverbDecay      = apvts.getRawParameterValue(ParamIDs::reverbDecay)->load();
+    postParams.reverbPreDelayMs = apvts.getRawParameterValue(ParamIDs::reverbPreDelay)->load();
+    postParams.reverbDamping    = apvts.getRawParameterValue(ParamIDs::reverbDamping)->load();
+    postParams.reverbMod        = apvts.getRawParameterValue(ParamIDs::reverbMod)->load();
+    postParams.reverbMix        = apvts.getRawParameterValue(ParamIDs::reverbMix)->load();
+
+    postParams.chorusOn    = apvts.getRawParameterValue(ParamIDs::chorusEnabled)->load() > 0.5f;
+    postParams.chorusMode  = (int)apvts.getRawParameterValue(ParamIDs::chorusMode)->load();
+    postParams.chorusRate  = apvts.getRawParameterValue(ParamIDs::chorusRate)->load();
+    postParams.chorusDepth = apvts.getRawParameterValue(ParamIDs::chorusDepth)->load();
+    postParams.chorusTone  = apvts.getRawParameterValue(ParamIDs::chorusTone)->load();
+    postParams.chorusMix   = apvts.getRawParameterValue(ParamIDs::chorusMix)->load();
+
     postParams.doublerOn       = apvts.getRawParameterValue(ParamIDs::doublerEnabled)->load() > 0.5f;
     postParams.doublerSpreadMs = apvts.getRawParameterValue(ParamIDs::doublerSpread)->load();
     postFxEngine.process(buffer, postParams);

@@ -6,6 +6,7 @@
 #include "UI/AmpViewComponent.h"
 #include "UI/CabIRViewComponent.h"
 #include "UI/GraphicEqViewComponent.h"
+#include "UI/PostFxViewComponent.h"
 #include "UI/TunerComponent.h"
 
 class RioaudioEditor : public juce::AudioProcessorEditor,
@@ -66,6 +67,7 @@ private:
     AmpViewComponent ampView;
     CabIRViewComponent cabIrView;
     GraphicEqViewComponent graphicEqView;
+    PostFxViewComponent postFxView;
     TunerOverlayComponent tunerOverlay;
 
     std::unique_ptr<juce::FileChooser> folderChooser;

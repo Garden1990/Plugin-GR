@@ -8,6 +8,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
       ampView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
       cabIrView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
       graphicEqView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
+      postFxView(p.apvts, [this](const juce::String& desc) { setHoverDescription(desc); }),
       tunerOverlay(
           [this] { return processor.getDetectedPitchHz(); },
           [this] { return processor.getInputLevel(); },
@@ -176,6 +177,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(ampView);
     addAndMakeVisible(cabIrView);
     addAndMakeVisible(graphicEqView);
+    addAndMakeVisible(postFxView);
 
     cabIrView.onChooseFolder = [this]
     {
@@ -287,7 +289,7 @@ void RioaudioEditor::installGlobalHoverHelp()
     addHelp(tabButtons[1], "AMPS: Selecciona y ajusta los 9 amplificadores con su estetica y controles dedicados.");
     addHelp(tabButtons[2], "CAB / IR: Cargador dual de impulsos con buscador, curva de frecuencia, HPF/LPF y alineacion.");
     addHelp(tabButtons[3], "EQ 9-BAND: Ecualizador grafico de 9 bandas con filtros HPF/LPF y curva visual en tiempo real.");
-    addHelp(tabButtons[4], "POST FX: Efectos de modulacion y ambiente posteriores (en preparacion para la siguiente fase).");
+    addHelp(tabButtons[4], "POST FX: Pedales posteriores de Delay (Tape/Digital/Ping-Pong), Reverb de estudio y Chorus estereo.");
 
     addHelp(inputSlider,         "INPUT: Ajusta la ganancia de entrada antes de entrar al procesamiento de Rioaudio.");
     addHelp(gateThreshSlider,    "GATE THRESH: Umbral en dB de la puerta de ruido inteligente global.");
@@ -380,6 +382,7 @@ void RioaudioEditor::setActiveTab(int index)
     ampView.setVisible(activeTab == 1);
     cabIrView.setVisible(activeTab == 2);
     graphicEqView.setVisible(activeTab == 3);
+    postFxView.setVisible(activeTab == 4);
 
     repaint();
 }
@@ -491,20 +494,7 @@ void RioaudioEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colours::white.withAlpha(0.22f));
     g.fillRect(0, getHeight() - bottomH, getWidth(), 1);
 
-    if (activeTab == 4)
-    {
-        auto box = getLocalBounds().reduced(juce::roundToInt(120.0f * scale), juce::roundToInt(230.0f * scale)).toFloat();
-        g.setColour(juce::Colour(0xff10141f).withAlpha(0.84f));
-        g.fillRoundedRectangle(box, 12.0f * scale);
-        g.setColour(juce::Colours::white.withAlpha(0.24f));
-        g.drawRoundedRectangle(box, 12.0f * scale, 1.2f);
 
-        g.setColour(juce::Colours::white);
-        g.setFont(juce::FontOptions(18.0f * scale, juce::Font::bold));
-        g.drawFittedText("Modulo Post FX (Chorus, Delay y Reverb) - Siguiente fase",
-                         box.reduced(20.0f * scale).toNearestInt(),
-                         juce::Justification::centred, 1);
-    }
 }
 
 void RioaudioEditor::resized()
@@ -593,6 +583,7 @@ void RioaudioEditor::resized()
     ampView.setBounds(centerArea);
     cabIrView.setBounds(centerArea);
     graphicEqView.setBounds(centerArea);
+    postFxView.setBounds(centerArea);
 
     // Barra inferior: TUNER + Audio Settings + Ayuda contextual
     int botY = getHeight() - bottomH + S(6.0f);

@@ -85,27 +85,34 @@ namespace ParamIDs
     inline const juce::String eqBand7        { "eqBand7" };
     inline const juce::String eqBand8        { "eqBand8" };
 
-    // Post-Pedal 1: Chorus
-    inline const juce::String chorusEnabled  { "chorusEnabled" };
-    inline const juce::String chorusRate     { "chorusRate" };
-    inline const juce::String chorusDepth    { "chorusDepth" };
-    inline const juce::String chorusMix      { "chorusMix" };
-
-    // Post-Pedal 2: Delay
+    // Post-Pedal 1: Delay (Space Echo / Tape & Ping-Pong)
     inline const juce::String delayEnabled   { "delayEnabled" };
-    inline const juce::String delaySync      { "delaySync" };
+    inline const juce::String delayMode      { "delayMode" };     // 0=Tape Echo, 1=Digital, 2=Analog BBD
+    inline const juce::String delaySync      { "delaySync" };     // false=ms, true=BPM Sync
     inline const juce::String delayTimeMs    { "delayTimeMs" };
-    inline const juce::String delaySyncDiv   { "delaySyncDiv" };
+    inline const juce::String delaySyncDiv   { "delaySyncDiv" };  // 0=1/16, 1=1/8D, 2=1/8, 3=1/4D, 4=1/4, 5=1/2
     inline const juce::String delayFeedback  { "delayFeedback" };
     inline const juce::String delayTone      { "delayTone" };
+    inline const juce::String delayMod       { "delayMod" };      // Wow & Flutter / Tape Age
     inline const juce::String delayMix       { "delayMix" };
+    inline const juce::String delayPingPong  { "delayPingPong" };
 
-    // Post-Pedal 3: Reverb (Plate / Room)
+    // Post-Pedal 2: Reverb (Lexicon 224 Style Plate / Hall / Room / Shimmer)
     inline const juce::String reverbEnabled  { "reverbEnabled" };
-    inline const juce::String reverbType     { "reverbType" };
+    inline const juce::String reverbType     { "reverbType" };    // 0=Plate, 1=Hall, 2=Room, 3=Ambient
     inline const juce::String reverbDecay    { "reverbDecay" };
+    inline const juce::String reverbPreDelay { "reverbPreDelay" };
     inline const juce::String reverbDamping  { "reverbDamping" };
+    inline const juce::String reverbMod      { "reverbMod" };
     inline const juce::String reverbMix      { "reverbMix" };
+
+    // Post-Pedal 3: Chorus (Boss CE-2 / Roland Dimension D)
+    inline const juce::String chorusEnabled  { "chorusEnabled" };
+    inline const juce::String chorusMode     { "chorusMode" };    // 0=CE-2 Classic, 1=Dimension I, 2=Dimension II, 3=Tri-Chorus
+    inline const juce::String chorusRate     { "chorusRate" };
+    inline const juce::String chorusDepth    { "chorusDepth" };
+    inline const juce::String chorusTone     { "chorusTone" };
+    inline const juce::String chorusMix      { "chorusMix" };
 
     // Doubler (en barra superior estilo Neural)
     inline const juce::String doublerEnabled { "doublerEnabled" };

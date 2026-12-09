@@ -398,8 +398,6 @@ private:
         g.drawText(st.subtitle, header.toNearestInt(), juce::Justification::centred);
 
         auto footArea = box.reduced(14.0f * s, 8.0f * s).removeFromBottom(74.0f * s);
-        g.setColour(juce::Colours::black.withAlpha(0.32f));
-        g.fillRoundedRectangle(footArea, 8.0f * s);
 
         // LED con brillo y halo
         SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 12.0f * s, 4.6f * s, isOn, st.ledCol);

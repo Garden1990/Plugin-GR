@@ -23,6 +23,23 @@ public:
         setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
         setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe2e8f0));
         setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+        setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
+        setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
+    }
+
+    juce::Label* createSliderTextBox(juce::Slider& slider) override
+    {
+        auto* l = LookAndFeel_V4::createSliderTextBox(slider);
+        if (l != nullptr)
+        {
+            l->setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
+            l->setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
+            l->setColour(juce::Label::textColourId, slider.findColour(juce::Slider::textBoxTextColourId));
+            l->setColour(juce::Label::textWhenEditingColourId, juce::Colours::white);
+            l->setColour(juce::Label::backgroundWhenEditingColourId, juce::Colour(0xff0f172a).withAlpha(0.92f));
+            l->setColour(juce::Label::outlineWhenEditingColourId, juce::Colour(0xff38bdf8).withAlpha(0.75f));
+        }
+        return l;
     }
 
     static void drawPluginBackground(juce::Graphics& g, juce::Rectangle<int> bounds)
