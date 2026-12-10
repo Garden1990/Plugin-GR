@@ -15,28 +15,19 @@ public:
         const float r = 6.0f;
 
         juce::Colour bg = shouldDrawButtonAsDown
-                        ? juce::Colour(0xff0284c7).withAlpha(0.92f)
+                        ? juce::Colour(0xff0284c7).withAlpha(0.95f)
                         : (shouldDrawButtonAsHighlighted
                            ? juce::Colour(0xff1e293b).withAlpha(0.96f)
-                           : juce::Colour(0xff10141f).withAlpha(0.88f));
+                           : juce::Colour(0xff10141f).withAlpha(0.90f));
 
         g.setColour(bg);
         g.fillRoundedRectangle(b, r);
-        g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0xff38bdf8) : juce::Colours::white.withAlpha(0.28f));
+        g.setColour(shouldDrawButtonAsHighlighted ? juce::Colour(0xff38bdf8) : juce::Colours::white.withAlpha(0.32f));
         g.drawRoundedRectangle(b, r, 1.1f);
 
-        // Dibujo de interruptor/linea horizontal plana sin letras
-        const float cx = b.getCentreX();
-        const float cy = b.getCentreY();
-        const float lineW = juce::jmin(b.getWidth() * 0.52f, 18.0f);
-
-        // Linea horizontal centrada (posicion plana)
         g.setColour(shouldDrawButtonAsDown ? juce::Colours::white : juce::Colour(0xffe2e8f0));
-        g.drawLine(cx - lineW * 0.5f, cy, cx + lineW * 0.5f, cy, 2.0f);
-
-        // Pequeña marca central de cero/plano
-        g.setColour(juce::Colour(0xff38bdf8));
-        g.fillEllipse(cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+        g.setFont(juce::FontOptions(juce::jlimit(9.5f, 14.0f, b.getHeight() * 0.44f), juce::Font::bold));
+        g.drawText("FLAT", b.toNearestInt(), juce::Justification::centred);
     }
 };
 
@@ -109,12 +100,14 @@ public:
         flatResetBtn.onClick = [this]
         {
             applyFlatControlsForModel(ampSelector.getSelectedItemIndex());
+            if (hoverCallback)
+                hoverCallback("RESET / FLAT: Mandos del amplificador devueltos a posicion neutral (5.0).");
         };
 
         auto setupKnob = [this](juce::Slider& s, juce::Label& l, const juce::String& name)
         {
             s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-            s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 52, 16);
+            s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             s.setScrollWheelEnabled(true);
             addAndMakeVisible(s);
 
@@ -158,6 +151,15 @@ public:
         apvts.removeParameterListener(ParamIDs::ampBypass, this);
     }
 
+    void setInputDriveLevel(float preAmpPeak)
+    {
+        if (std::abs(preAmpPeak - preAmpDriveLevel) > 0.01f)
+        {
+            preAmpDriveLevel = preAmpPeak;
+            repaint();
+        }
+    }
+
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
     {
         if (std::abs(wheel.deltaY) < 0.001f)
@@ -177,10 +179,11 @@ public:
         const int model = juce::jlimit(0, 8, (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load());
         const bool bypassed = apvts.getRawParameterValue(ParamIDs::ampBypass)->load() > 0.5f;
         const AmpTheme t = getThemeForModel(model);
+        const juce::Colour safeFaceText = SuiteLookAndFeel::getContrastingTextColour(t.faceplateBg);
 
         auto headBounds = getHeadRect();
 
-        // Asa superior estilo cabezal boutique (inspirado en Nolly)
+        // Asa superior estilo cabezal boutique
         auto handleArea = juce::Rectangle<float>(headBounds.getCentreX() - 95.0f * s, headBounds.getY() - 12.0f * s, 190.0f * s, 14.0f * s);
         g.setColour(juce::Colour(0xff475569));
         g.fillRoundedRectangle(handleArea.getX(), handleArea.getY() + 4.0f * s, 20.0f * s, 10.0f * s, 3.0f * s);
@@ -208,13 +211,13 @@ public:
         auto grillArea = headBounds.reduced(insetX, insetY).removeFromTop(grillH);
         drawGrille(g, grillArea, t, model, !bypassed, s);
 
-        // Placa central del amplificador
-        auto badge = grillArea.withSizeKeepingCentre(300.0f * s, 40.0f * s);
+        // Placa central del amplificador con contraste garantizado
+        auto badge = grillArea.withSizeKeepingCentre(310.0f * s, 42.0f * s);
         g.setColour(juce::Colours::black.withAlpha(0.65f));
         g.fillRoundedRectangle(badge.translated(0.0f, 3.0f * s), 7.0f * s);
 
-        juce::ColourGradient badgeGrad(t.faceplateBg.brighter(0.16f), badge.getX(), badge.getY(),
-                                       t.faceplateBg.darker(0.20f), badge.getX(), badge.getBottom(), false);
+        juce::ColourGradient badgeGrad(t.faceplateBg.brighter(0.14f), badge.getX(), badge.getY(),
+                                       t.faceplateBg.darker(0.18f), badge.getX(), badge.getBottom(), false);
         g.setGradientFill(badgeGrad);
         g.fillRoundedRectangle(badge, 7.0f * s);
         g.setColour(t.pipingColor);
@@ -223,8 +226,8 @@ public:
         SuiteLookAndFeel::drawScrew(g, badge.getX() + 10.0f * s, badge.getCentreY(), 2.6f * s);
         SuiteLookAndFeel::drawScrew(g, badge.getRight() - 10.0f * s, badge.getCentreY(), 2.6f * s);
 
-        g.setColour(t.textColor);
-        g.setFont(juce::FontOptions(juce::jlimit(13.0f, 25.0f, 18.0f * s), juce::Font::bold));
+        g.setColour(safeFaceText);
+        g.setFont(juce::FontOptions(juce::jlimit(13.5f, 25.0f, 18.5f * s), juce::Font::bold));
         g.drawText(t.displayTitle, badge.toNearestInt(), juce::Justification::centred);
 
         // Panel frontal de controles
@@ -238,12 +241,26 @@ public:
         SuiteLookAndFeel::drawScrew(g, panelArea.getX() + scrOff,     panelArea.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, panelArea.getRight() - scrOff, panelArea.getBottom() - scrOff, scrR);
 
-        // Piloto Jewel encendido/apagado
+        // Indicador suave de GAIN / CLIP de entrada al ampli + Piloto Jewel
         const float ledCx = panelArea.getRight() - 34.0f * s;
-        const float ledCy = panelArea.getY() + 22.0f * s;
-        SuiteLookAndFeel::drawHardwareLed(g, ledCx, ledCy, 6.5f * s, !bypassed, t.ledColor);
+        const float ledCy = panelArea.getY() + 21.0f * s;
+        SuiteLookAndFeel::drawHardwareLed(g, ledCx, ledCy, 6.2f * s, !bypassed, t.ledColor);
 
-        // Base estilo tolex de pantalla (cabinet top) para la barra rapida de 9 amplis
+        const float clipCx = ledCx - 98.0f * s;
+        const float clipCy = ledCy;
+        const bool isHot = preAmpDriveLevel > 0.65f;
+        const bool isClipping = preAmpDriveLevel > 0.92f;
+        juce::Colour clipCol = isClipping ? juce::Colour(0xffef4444)
+                             : (isHot ? juce::Colour(0xfff59e0b) : juce::Colour(0xff22c55e));
+        SuiteLookAndFeel::drawHardwareLed(g, clipCx, clipCy, 4.2f * s, preAmpDriveLevel > 0.08f, clipCol);
+
+        g.setColour(safeFaceText.withAlpha(0.88f));
+        g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.5f, 9.5f * s), juce::Font::bold));
+        g.drawText(isClipping ? "IN CLIP" : "IN DRIVE",
+                   juce::Rectangle<float>(clipCx + 9.0f * s, clipCy - 8.0f * s, 68.0f * s, 16.0f * s).toNearestInt(),
+                   juce::Justification::centredLeft);
+
+        // Base estilo tolex de pantalla para la barra rapida de 9 amplis
         auto dockRect = getQuickDockRect();
         g.setColour(juce::Colour(0xff0b0f19).withAlpha(0.84f));
         g.fillRoundedRectangle(dockRect, 10.0f * s);
@@ -258,7 +275,7 @@ public:
         auto S = [s](float v) { return juce::roundToInt(v * s); };
 
         auto topBar = getLocalBounds().reduced(S(46.0f), S(5.0f)).removeFromTop(S(28.0f));
-        flatResetBtn.setBounds(topBar.removeFromRight(S(36.0f)));
+        flatResetBtn.setBounds(topBar.removeFromRight(S(56.0f)));
         topBar.removeFromRight(S(10.0f));
         bypassBtn.setBounds(topBar.removeFromRight(S(122.0f)));
 
@@ -269,12 +286,12 @@ public:
         auto panelArea = headBounds.reduced(insetX, insetY).withTrimmedTop(grillH + S(8.0f));
 
         auto swRow = panelArea.reduced(S(24.0f), S(8.0f)).removeFromTop(S(26.0f));
-        switch1Btn.setBounds(swRow.removeFromLeft(S(128.0f)));
+        switch1Btn.setBounds(swRow.removeFromLeft(S(136.0f)));
         swRow.removeFromLeft(S(12.0f));
-        switch2Btn.setBounds(swRow.removeFromLeft(S(128.0f)));
+        switch2Btn.setBounds(swRow.removeFromLeft(S(136.0f)));
 
         auto controlsZone = panelArea.reduced(S(14.0f), S(6.0f)).withTrimmedTop(S(34.0f));
-        const int totalCtrlH = juce::jmin(controlsZone.getHeight(), S(118.0f));
+        const int totalCtrlH = juce::jmin(controlsZone.getHeight(), S(112.0f));
         auto centeredRow = controlsZone.withSizeKeepingCentre(controlsZone.getWidth(), totalCtrlH);
 
         juce::Slider* sliders[9] = {
@@ -286,11 +303,9 @@ public:
             &presenceLabel, &depthLabel, &extra1Label, &extra2Label, &masterLabel
         };
 
-        const float labelFont = juce::jlimit(9.0f, 16.5f, 11.0f * s);
-        const int labelH = S(17.0f);
-        const int tbW = S(48.0f);
-        const int tbH = S(15.0f);
-        const int knobSide = juce::jmin(S(74.0f), totalCtrlH - labelH - S(4.0f));
+        const float labelFont = juce::jlimit(9.5f, 16.5f, 11.2f * s);
+        const int labelH = S(18.0f);
+        const int knobSide = juce::jmin(S(82.0f), totalCtrlH - labelH - S(2.0f));
 
         int slotW = centeredRow.getWidth() / 9;
         for (int i = 0; i < 9; ++i)
@@ -298,12 +313,10 @@ public:
             auto col = centeredRow.removeFromLeft(slotW);
             labels[i]->setFont(juce::FontOptions(labelFont, juce::Font::bold));
             labels[i]->setBounds(col.removeFromTop(labelH));
-
-            sliders[i]->setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
-            sliders[i]->setBounds(col.withSizeKeepingCentre(knobSide, knobSide + tbH));
+            sliders[i]->setBounds(col.withSizeKeepingCentre(knobSide, knobSide));
         }
 
-        // Fila inferior de acceso directo a los 9 amplis (estilo selector inferior Nolly)
+        // Fila inferior de acceso directo a los 9 amplis
         auto dock = getQuickDockRect().toNearestInt().reduced(S(8.0f), S(5.0f));
         int btnW = dock.getWidth() / 9;
         for (int i = 0; i < 9; ++i)
@@ -410,7 +423,7 @@ private:
                          "Refuerza el impacto transitorio en ataques de pua." };
             case 5:
                 return { "VH4 GERMAN", juce::Colour(0xff15181e), juce::Colour(0xff20252e), juce::Colour(0xff64748b),
-                         juce::Colour(0xff9aa5b4), juce::Colour(0xffe2e8f0), juce::Colour(0xff0b1120),
+                         juce::Colour(0xff9aa5b4), juce::Colour(0xffe2e8f0), juce::Colour(0xff090d16),
                          juce::Colour(0xff2563eb), juce::Colour(0xff1e232b), juce::Colour(0xff38bdf8),
                          "TIGHT", "CH4 BOOST", "PRESENCE", "FOCUS", "LOW END",
                          "Controla y aprieta el grave para mantener precision en riffs.",
@@ -441,7 +454,7 @@ private:
             case 8:
             default:
                 return { "SVT CLASSIC BASS", juce::Colour(0xff141619), juce::Colour(0xff23272e), juce::Colour(0xff94a3b8),
-                         juce::Colour(0xffcbd5e1), juce::Colour(0xff94a3b8), juce::Colour(0xff0f172a),
+                         juce::Colour(0xffcbd5e1), juce::Colour(0xff94a3b8), juce::Colour(0xff090d16),
                          juce::Colour(0xff0284c7), juce::Colour(0xff1b1e24), juce::Colour(0xffef4444),
                          "ULTRA HI", "ULTRA LO", "PRESENCE", "SUB DRIVE", "TUBE SQUEEZE",
                          "Realza agudos y ataque de cuerdas para bajo moderno o slap.",
@@ -575,8 +588,8 @@ private:
 
         if (model == 5 || model == 8)
         {
-            juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.26f), area.getX(), area.getY(),
-                                       juce::Colours::black.withAlpha(0.12f), area.getX(), area.getBottom(), false);
+            juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.24f), area.getX(), area.getY(),
+                                       juce::Colours::black.withAlpha(0.10f), area.getX(), area.getBottom(), false);
             g.setGradientFill(sheen);
             g.fillRoundedRectangle(area, 8.0f * s);
         }
@@ -619,27 +632,35 @@ private:
         if (!hoverCallback)
             return;
 
-        auto bind = [this](juce::Component& c, const juce::String& text)
+        auto bindSlider = [this](juce::Slider& s, const juce::String& text)
         {
-            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text);
+            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text, &s);
+            s.addMouseListener(binder.get(), true);
+            hoverBinders.push_back(std::move(binder));
+        };
+
+        auto bindComp = [this](juce::Component& c, const juce::String& text)
+        {
+            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text, nullptr);
             c.addMouseListener(binder.get(), true);
             hoverBinders.push_back(std::move(binder));
         };
 
-        bind(prevAmpBtn,   "Selecciona el amplificador anterior y deja sus controles planos por defecto.");
-        bind(nextAmpBtn,   "Selecciona el siguiente amplificador y deja sus controles planos por defecto.");
-        bind(ampSelector,  "Elige entre los 9 amplificadores de guitarra y bajo (tambien con la rueda del raton).");
-        bind(flatResetBtn, "Deja todos los controles y switches del amplificador actual en posicion plana (5.0 / apagado).");
-        bind(bypassBtn,    "Activa o desactiva la etapa de amplificador manteniendo el resto de la cadena.");
+        bindComp(prevAmpBtn,   "Selecciona el amplificador anterior y deja sus controles planos por defecto.");
+        bindComp(nextAmpBtn,   "Selecciona el siguiente amplificador y deja sus controles planos por defecto.");
+        bindComp(ampSelector,  "Elige entre los 9 amplificadores de guitarra y bajo (tambien con la rueda del raton).");
+        bindComp(flatResetBtn, "RESET / FLAT: Devuelve todos los mandos y switches del amplificador actual a posicion neutral (5.0).");
+        bindComp(bypassBtn,    "Activa o desactiva la etapa de amplificador manteniendo el resto de la cadena.");
 
         for (int i = 0; i < 9; ++i)
-            bind(quickAmpBtns[i], "Acceso directo: Cambia al amplificador " + quickAmpBtns[i].getButtonText() + " con controles planos.");
+            bindComp(quickAmpBtns[i], "Acceso directo: Cambia al amplificador " + quickAmpBtns[i].getButtonText() + " con controles planos.");
 
-        bind(gainSlider,   "GAIN: Controla la saturacion y ganancia de entrada del amplificador.");
-        bind(bassSlider,   "BASS: Ajusta la respuesta de frecuencias graves del amplificador.");
-        bind(midSlider,    "MID: Ajusta el cuerpo y presencia de los medios.");
-        bind(trebleSlider, "TREBLE: Ajusta el brillo y definicion en frecuencias agudas.");
-        bind(masterSlider, "MASTER: Controla el nivel de salida de la etapa de potencia.");
+        bindSlider(gainSlider,   "GAIN: Controla la saturacion y ganancia de entrada del amplificador.");
+        bindSlider(bassSlider,   "BASS: Ajusta la respuesta de frecuencias graves del amplificador.");
+        bindSlider(midSlider,    "MID: Ajusta el cuerpo y presencia de los medios.");
+        bindSlider(trebleSlider, "TREBLE: Ajusta el brillo y definicion en frecuencias agudas.");
+        bindSlider(depthSlider,  "DEPTH: Controla la resonancia y empuje grave de la etapa de potencia.");
+        bindSlider(masterSlider, "MASTER: Controla el nivel de salida de la etapa de potencia.");
     }
 
     void updateDynamicHoverBinders(const AmpTheme& t)
@@ -647,20 +668,29 @@ private:
         if (!hoverCallback)
             return;
 
-        auto rebind = [this](juce::Component& c, const juce::String& text)
+        auto rebindComp = [this](juce::Component& c, const juce::String& text)
         {
             for (auto& b : hoverBinders)
                 c.removeMouseListener(b.get());
-            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text);
+            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text, nullptr);
             c.addMouseListener(binder.get(), true);
             hoverBinders.push_back(std::move(binder));
         };
 
-        rebind(switch1Btn,     t.sw1Name + ": " + t.sw1Help);
-        rebind(switch2Btn,     t.sw2Name + ": " + t.sw2Help);
-        rebind(presenceSlider, t.presName + ": " + t.presHelp);
-        rebind(extra1Slider,   t.extra1Name + ": " + t.extra1Help);
-        rebind(extra2Slider,   t.extra2Name + ": " + t.extra2Help);
+        auto rebindSlider = [this](juce::Slider& s, const juce::String& text)
+        {
+            for (auto& b : hoverBinders)
+                s.removeMouseListener(b.get());
+            auto binder = std::make_unique<HoverHelpBinder>(hoverCallback, text, &s);
+            s.addMouseListener(binder.get(), true);
+            hoverBinders.push_back(std::move(binder));
+        };
+
+        rebindComp(switch1Btn,     t.sw1Name + ": " + t.sw1Help);
+        rebindComp(switch2Btn,     t.sw2Name + ": " + t.sw2Help);
+        rebindSlider(presenceSlider, t.presName + ": " + t.presHelp);
+        rebindSlider(extra1Slider,   t.extra1Name + ": " + t.extra1Help);
+        rebindSlider(extra2Slider,   t.extra2Name + ": " + t.extra2Help);
     }
 
     void parameterChanged(const juce::String&, float) override
@@ -672,17 +702,23 @@ private:
     {
         const int model = juce::jlimit(0, 8, (int)apvts.getRawParameterValue(ParamIDs::ampModel)->load());
         const AmpTheme t = getThemeForModel(model);
+        const juce::Colour safeText = SuiteLookAndFeel::getContrastingTextColour(t.faceplateBg);
 
         for (int i = 0; i < 9; ++i)
         {
             quickAmpBtns[i].setToggleState(i == model, juce::dontSendNotification);
             quickAmpBtns[i].setColour(juce::TextButton::buttonOnColourId, t.accentColor);
             quickAmpBtns[i].setColour(juce::TextButton::textColourOnId,
-                                      t.accentColor.getBrightness() > 0.65f ? juce::Colour(0xff0f172a) : juce::Colours::white);
+                                      SuiteLookAndFeel::getContrastingTextColour(t.accentColor));
         }
 
         switch1Btn.setButtonText(t.sw1Name);
         switch2Btn.setButtonText(t.sw2Name);
+        switch1Btn.setColour(juce::ToggleButton::textColourId, safeText);
+        switch2Btn.setColour(juce::ToggleButton::textColourId, safeText);
+        switch1Btn.setColour(juce::ToggleButton::tickColourId, t.accentColor);
+        switch2Btn.setColour(juce::ToggleButton::tickColourId, t.accentColor);
+
         presenceLabel.setText(t.presName, juce::dontSendNotification);
         extra1Label.setText(t.extra1Name, juce::dontSendNotification);
         extra2Label.setText(t.extra2Name, juce::dontSendNotification);
@@ -700,8 +736,8 @@ private:
         {
             sliders[i]->setColour(juce::Slider::rotarySliderFillColourId, t.accentColor);
             sliders[i]->setColour(juce::Slider::thumbColourId, t.knobBodyColor);
-            sliders[i]->setColour(juce::Slider::textBoxTextColourId, t.textColor);
-            labels[i]->setColour(juce::Label::textColourId, t.textColor);
+            sliders[i]->setColour(juce::Slider::textBoxTextColourId, safeText);
+            labels[i]->setColour(juce::Label::textColourId, safeText);
         }
 
         updateDynamicHoverBinders(t);
@@ -711,6 +747,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     std::function<void(const juce::String&)> hoverCallback;
     std::vector<std::unique_ptr<HoverHelpBinder>> hoverBinders;
+    float preAmpDriveLevel = 0.0f;
 
     juce::TextButton prevAmpBtn   { "<" };
     juce::TextButton nextAmpBtn   { ">" };

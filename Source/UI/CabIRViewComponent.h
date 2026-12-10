@@ -12,6 +12,7 @@ public:
                        std::function<void(const juce::String&)> onHover = nullptr)
         : apvts(state), hoverCallback(std::move(onHover))
     {
+        apvts.addParameterListener(ParamIDs::irBypass, this);
         apvts.addParameterListener(ParamIDs::irAEnabled, this);
         apvts.addParameterListener(ParamIDs::irBEnabled, this);
         apvts.addParameterListener(ParamIDs::irASolo, this);
@@ -19,8 +20,22 @@ public:
 
         addAndMakeVisible(chooseFolderBtn);
         addAndMakeVisible(rescanBtn);
+        addAndMakeVisible(bypassIrBtn);
+        addAndMakeVisible(matchLevelBtn);
         addAndMakeVisible(searchBox);
         addAndMakeVisible(folderPathLabel);
+
+        bypassIrBtn.setButtonText("BYPASS IR");
+        bypassIrBtn.setClickingTogglesState(true);
+        bypassIrBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1e293b));
+        bypassIrBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffef4444));
+        bypassIrBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+        bypassIrAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, ParamIDs::irBypass, bypassIrBtn);
+
+        matchLevelBtn.setButtonText("COMPENSAR A/B");
+        matchLevelBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff0284c7));
+        matchLevelBtn.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
+        matchLevelBtn.onClick = [this] { compensateABLevels(); };
 
         searchBox.setTextToShowWhenEmpty("Buscar IR por nombre, micro o pantalla...", juce::Colour(0xff94a3b8));
         searchBox.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff0d121d));
@@ -42,6 +57,7 @@ public:
 
     ~CabIRViewComponent() override
     {
+        apvts.removeParameterListener(ParamIDs::irBypass, this);
         apvts.removeParameterListener(ParamIDs::irAEnabled, this);
         apvts.removeParameterListener(ParamIDs::irBEnabled, this);
         apvts.removeParameterListener(ParamIDs::irASolo, this);
@@ -85,7 +101,6 @@ public:
         const float w = (float)getWidth();
         const float s = w / 1060.0f;
 
-        // Contenedor principal oscuro translúcido para contrastar con el fondo degradado lila-azul
         auto mainFrame = getLocalBounds().reduced(juce::roundToInt(18.0f * s), juce::roundToInt(8.0f * s)).toFloat();
         juce::ColourGradient frameGrad(juce::Colour(0xff0d121d).withAlpha(0.84f), mainFrame.getX(), mainFrame.getY(),
                                        juce::Colour(0xff131b2b).withAlpha(0.90f), mainFrame.getX(), mainFrame.getBottom(), false);
@@ -105,18 +120,21 @@ public:
 
         auto area = getLocalBounds().reduced(S(32.0f), S(18.0f));
 
-        // Barra superior: Carpeta IRs, Actualizar, Buscador y Ruta
         auto topBar = area.removeFromTop(S(32.0f));
-        chooseFolderBtn.setBounds(topBar.removeFromLeft(S(124.0f)));
+        chooseFolderBtn.setBounds(topBar.removeFromLeft(S(112.0f)));
+        topBar.removeFromLeft(S(6.0f));
+        rescanBtn.setBounds(topBar.removeFromLeft(S(88.0f)));
         topBar.removeFromLeft(S(8.0f));
-        rescanBtn.setBounds(topBar.removeFromLeft(S(96.0f)));
-        topBar.removeFromLeft(S(12.0f));
+        bypassIrBtn.setBounds(topBar.removeFromLeft(S(96.0f)));
+        topBar.removeFromLeft(S(6.0f));
+        matchLevelBtn.setBounds(topBar.removeFromLeft(S(126.0f)));
+        topBar.removeFromLeft(S(10.0f));
 
-        searchBox.setFont(juce::FontOptions(juce::jlimit(10.0f, 16.0f, 12.5f * s)));
-        searchBox.setBounds(topBar.removeFromRight(S(250.0f)));
-        topBar.removeFromRight(S(12.0f));
+        searchBox.setFont(juce::FontOptions(juce::jlimit(10.0f, 16.0f, 12.0f * s)));
+        searchBox.setBounds(topBar.removeFromRight(S(215.0f)));
+        topBar.removeFromRight(S(10.0f));
 
-        folderPathLabel.setFont(juce::FontOptions(juce::jlimit(10.0f, 16.0f, 12.0f * s)));
+        folderPathLabel.setFont(juce::FontOptions(juce::jlimit(9.5f, 15.0f, 11.2f * s)));
         folderPathLabel.setBounds(topBar);
 
         area.removeFromTop(S(14.0f));
@@ -129,15 +147,12 @@ public:
         slots[1].cardBounds = area.removeFromLeft(cardW);
 
         const float lblFont = juce::jlimit(8.5f, 15.0f, 10.5f * s);
-        const int tbW = S(54.0f);
-        const int tbH = S(15.0f);
 
         for (int i = 0; i < 2; ++i)
         {
             auto& sl = slots[i];
             auto inner = sl.cardBounds.reduced(S(16.0f), S(14.0f));
 
-            // Fila 1: Checkbox IR A/B + Botón Solo + Navegación < >
             auto hdr = inner.removeFromTop(S(28.0f));
             sl.activeBtn.setBounds(hdr.removeFromLeft(S(82.0f)));
             sl.soloBtn.setBounds(hdr.removeFromLeft(S(32.0f)).reduced(0, S(2.0f)));
@@ -148,24 +163,19 @@ public:
             sl.nextBtn.setBounds(nav);
 
             inner.removeFromTop(S(8.0f));
-
-            // Fila 2: Selector de IR
             sl.combo.setBounds(inner.removeFromTop(S(30.0f)));
             inner.removeFromTop(S(10.0f));
 
-            // Fila 3: Visor de respuesta en frecuencia
-            sl.visualizerBounds = inner.removeFromTop(S(106.0f));
+            sl.visualizerBounds = inner.removeFromTop(S(112.0f));
             inner.removeFromTop(S(12.0f));
 
-            // Fila 4: 5 Knobs (LEVEL, PAN, HPF, LPF, ALIGN)
-            auto knobRow = inner.removeFromTop(S(108.0f));
+            auto knobRow = inner.removeFromTop(S(102.0f));
             const int colW = knobRow.getWidth() / 5;
 
             auto placeKnob = [&](juce::Slider& slider, juce::Label& label)
             {
                 auto col = knobRow.removeFromLeft(colW).reduced(S(2.0f), 0);
-                slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
-                slider.setBounds(col.removeFromTop(S(88.0f)));
+                slider.setBounds(col.removeFromTop(S(82.0f)));
                 label.setFont(juce::FontOptions(lblFont, juce::Font::bold));
                 label.setBounds(col.removeFromTop(S(18.0f)));
             };
@@ -177,8 +187,6 @@ public:
             placeKnob(sl.alignSlider, sl.alignLabel);
 
             inner.removeFromTop(S(8.0f));
-
-            // Fila 5: Invertir Fase (Ø)
             auto ftr = inner.removeFromTop(S(26.0f));
             sl.phaseBtn.setBounds(ftr.removeFromLeft(S(175.0f)));
         }
@@ -205,6 +213,23 @@ private:
         juce::Rectangle<int> cardBounds;
         juce::Rectangle<int> visualizerBounds;
     };
+
+    void compensateABLevels()
+    {
+        if (!slots[0].info.loaded || !slots[1].info.loaded)
+        {
+            if (hoverCallback)
+                hoverCallback("COMPENSAR A/B: Carga dos IRs (A y B) para igualar su volumen aparente.");
+            return;
+        }
+
+        const float diffDb = juce::jlimit(-12.0f, 12.0f, slots[0].info.perceivedGainDb - slots[1].info.perceivedGainDb);
+        if (auto* pB = apvts.getParameter(ParamIDs::irBLevel))
+            pB->setValueNotifyingHost(pB->convertTo0to1(diffDb));
+
+        if (hoverCallback)
+            hoverCallback("COMPENSAR A/B aplicado: ajuste de " + juce::String(diffDb, 1) + " dB en IR B para igualar loudness.");
+    }
 
     void setupSlot(int idx)
     {
@@ -252,7 +277,7 @@ private:
         auto cfgKnob = [this](juce::Slider& s, juce::Label& l, const juce::String& txt, const juce::String& suffix)
         {
             s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-            s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 54, 15);
+            s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             s.setScrollWheelEnabled(true);
             s.setTextValueSuffix(suffix);
             s.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff38bdf8));
@@ -311,7 +336,7 @@ private:
         {
             const auto name = f.getFileNameWithoutExtension();
             sl.combo.addItem(name, id);
-            if (name == prevSelection)
+            if (name == prevSelection || name == sl.fallbackName)
                 matchId = id;
             ++id;
         }
@@ -338,8 +363,9 @@ private:
     {
         const auto& sl = slots[idx];
         const auto box = sl.cardBounds.toFloat();
-        const bool isOn = sl.activeBtn.getToggleState();
-        const bool isSolo = sl.soloBtn.getToggleState();
+        const bool isBypassed = apvts.getRawParameterValue(ParamIDs::irBypass)->load() > 0.5f;
+        const bool isOn = !isBypassed && sl.activeBtn.getToggleState();
+        const bool isSolo = !isBypassed && sl.soloBtn.getToggleState();
 
         juce::ColourGradient cardGrad(juce::Colour(0xff182133), box.getX(), box.getY(),
                                       juce::Colour(0xff101624), box.getX(), box.getBottom(), false);
@@ -358,9 +384,8 @@ private:
             g.fillRoundedRectangle(box.getX() + 18.0f * s, box.getY(), box.getWidth() - 36.0f * s, 2.6f * s, 1.2f * s);
         }
 
-        drawFrequencyResponse(g, sl, s);
+        drawFrequencyResponse(g, sl, isBypassed, s);
 
-        // Metadatos técnicos abajo a la derecha
         juce::String meta = "Sin archivo cargado";
         if (sl.info.loaded)
         {
@@ -370,7 +395,7 @@ private:
         }
 
         g.setColour(juce::Colour(0xff94a3b8));
-        g.setFont(juce::FontOptions(juce::jlimit(9.5f, 15.0f, 11.5f * s)));
+        g.setFont(juce::FontOptions(juce::jlimit(9.5f, 15.0f, 11.2f * s)));
         g.drawText(meta,
                    sl.cardBounds.getX() + juce::roundToInt(16.0f * s),
                    sl.cardBounds.getBottom() - juce::roundToInt(34.0f * s),
@@ -379,7 +404,7 @@ private:
                    juce::Justification::centredRight);
     }
 
-    void drawFrequencyResponse(juce::Graphics& g, const SlotUI& sl, float s)
+    void drawFrequencyResponse(juce::Graphics& g, const SlotUI& sl, bool isBypassed, float s)
     {
         const auto box = sl.visualizerBounds.toFloat();
 
@@ -412,7 +437,7 @@ private:
         juce::Path fillPath;
 
         const float padX = 10.0f * s;
-        const float padY = 10.0f * s;
+        const float padY = 12.0f * s;
         const float w = box.getWidth() - padX * 2.0f;
         const float h = box.getHeight() - padY * 2.0f;
         const int n = (int)sl.info.freqCurve.size();
@@ -438,7 +463,8 @@ private:
         fillPath.lineTo(box.getRight() - padX, box.getBottom() - padY);
         fillPath.closeSubPath();
 
-        const juce::Colour accent = sl.soloBtn.getToggleState() ? juce::Colour(0xfff59e0b) : juce::Colour(0xff38bdf8);
+        const juce::Colour accent = isBypassed ? juce::Colour(0xff64748b)
+                                  : (sl.soloBtn.getToggleState() ? juce::Colour(0xfff59e0b) : juce::Colour(0xff38bdf8));
         juce::ColourGradient fillGrad(accent.withAlpha(0.32f), box.getX(), box.getY(),
                                       accent.withAlpha(0.02f), box.getX(), box.getBottom(), false);
         g.setGradientFill(fillGrad);
@@ -447,7 +473,12 @@ private:
         g.setColour(accent);
         g.strokePath(strokePath, juce::PathStrokeType(2.0f * s));
 
-        // Curva superpuesta de cortes HPF y LPF en tiempo real
+        g.setColour(juce::Colours::white.withAlpha(0.86f));
+        g.setFont(juce::FontOptions(juce::jlimit(9.0f, 13.5f, 10.5f * s), juce::Font::bold));
+        g.drawText(sl.fallbackName + (isBypassed ? " [BYPASSED]" : ""),
+                   box.reduced(8.0f * s, 4.0f * s).removeFromTop(16.0f * s).toNearestInt(),
+                   juce::Justification::centredLeft);
+
         const float hpfHz = (float)sl.hpfSlider.getValue();
         const float lpfHz = (float)sl.lpfSlider.getValue();
         const float minLog = std::log10(20.0f);
@@ -500,31 +531,40 @@ private:
         if (!hoverCallback)
             return;
 
-        auto bind = [this](juce::Component& c, const juce::String& desc)
+        auto bindComp = [this](juce::Component& c, const juce::String& desc)
         {
-            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc);
+            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc, nullptr);
             c.addMouseListener(b.get(), true);
             hoverBinders.push_back(std::move(b));
         };
 
-        bind(chooseFolderBtn, "Carpeta IRs: Elige la carpeta con tus archivos de respuesta a impulso (.wav).");
-        bind(rescanBtn,       "Actualizar: Vuelve a escanear la carpeta de IRs para detectar nuevos archivos .wav.");
-        bind(searchBox,       "Buscador IR: Filtra al instante tus archivos .wav por nombre, pantalla o microfono.");
+        auto bindSlider = [this](juce::Slider& s, const juce::String& desc)
+        {
+            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc, &s);
+            s.addMouseListener(b.get(), true);
+            hoverBinders.push_back(std::move(b));
+        };
+
+        bindComp(chooseFolderBtn, "Carpeta IRs: Elige la carpeta con tus archivos de respuesta a impulso (.wav).");
+        bindComp(rescanBtn,       "Actualizar: Vuelve a escanear las IRs de fabrica y tu carpeta de usuario.");
+        bindComp(bypassIrBtn,     "BYPASS IR: Desactiva toda la simulacion de cabina/altavoz para escuchar la salida directa.");
+        bindComp(matchLevelBtn,   "COMPENSAR A/B: Iguala el volumen aparente de IR B respecto a IR A para comparar timbres.");
+        bindComp(searchBox,       "Buscador IR: Filtra al instante tus archivos .wav por nombre, pantalla o microfono.");
 
         for (int i = 0; i < 2; ++i)
         {
             const juce::String tag = (i == 0) ? "IR A" : "IR B";
-            bind(slots[i].activeBtn, tag + ": Activa o desactiva este cargador de impulso.");
-            bind(slots[i].soloBtn,   tag + " Solo (S): Escucha unicamente este IR para comparar tonos rapidamente.");
-            bind(slots[i].prevBtn,   tag + " Anterior (<): Carga el impulso anterior de la lista filtrada.");
-            bind(slots[i].nextBtn,   tag + " Siguiente (>): Carga el siguiente impulso de la lista filtrada.");
-            bind(slots[i].combo,     tag + ": Selecciona el archivo .wav de pantalla (compatible con rueda del raton).");
-            bind(slots[i].levelSlider, tag + " LEVEL: Ajusta el volumen de salida de este impulso en dB.");
-            bind(slots[i].panSlider,   tag + " PAN: Posiciona este impulso en el panorama estereo.");
-            bind(slots[i].hpfSlider,   tag + " HPF: Filtro pasa-altos para limpiar subgraves embarrados.");
-            bind(slots[i].lpfSlider,   tag + " LPF: Filtro pasa-bajos para domar agudos asperos o fizz.");
-            bind(slots[i].alignSlider, tag + " ALIGN: Micro-retardo (0-20 ms) para alinear fase entre ambos micros.");
-            bind(slots[i].phaseBtn,    tag + " Invertir Fase (Ø): Invierte la polaridad 180 grados.");
+            bindComp(slots[i].activeBtn,   tag + ": Activa o desactiva este cargador de impulso.");
+            bindComp(slots[i].soloBtn,     tag + " Solo (S): Escucha unicamente este IR para comparar tonos rapidamente.");
+            bindComp(slots[i].prevBtn,     tag + " Anterior (<): Carga el impulso anterior de la lista.");
+            bindComp(slots[i].nextBtn,     tag + " Siguiente (>): Carga el siguiente impulso de la lista.");
+            bindComp(slots[i].combo,       tag + ": Selecciona el archivo .wav de pantalla (de fabrica o de usuario).");
+            bindSlider(slots[i].levelSlider, tag + " LEVEL: Ajusta el volumen de salida de este impulso en dB.");
+            bindSlider(slots[i].panSlider,   tag + " PAN: Posiciona este impulso en el panorama estereo.");
+            bindSlider(slots[i].hpfSlider,   tag + " HPF: Filtro pasa-altos para limpiar subgraves embarrados.");
+            bindSlider(slots[i].lpfSlider,   tag + " LPF: Filtro pasa-bajos para domar agudos asperos o fizz.");
+            bindSlider(slots[i].alignSlider, tag + " ALIGN: Micro-retardo (0-20 ms) para alinear fase entre ambos micros.");
+            bindComp(slots[i].phaseBtn,    tag + " Invertir Fase (Ø): Invierte la polaridad 180 grados.");
         }
     }
 
@@ -534,8 +574,11 @@ private:
 
     juce::TextButton chooseFolderBtn { "Carpeta IRs..." };
     juce::TextButton rescanBtn       { "Actualizar" };
+    juce::ToggleButton bypassIrBtn   { "BYPASS IR" };
+    juce::TextButton matchLevelBtn   { "COMPENSAR A/B" };
     juce::TextEditor searchBox;
     juce::Label folderPathLabel;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassIrAtt;
 
     juce::Array<juce::File> allFiles;
     juce::Array<juce::File> filteredFiles;

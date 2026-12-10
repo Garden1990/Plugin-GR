@@ -13,6 +13,7 @@ public:
         double fileSampleRate = 44100.0;
         double lengthMs = 0.0;
         int numChannels = 0;
+        float perceivedGainDb = 0.0f; // Para compensacion automatica de nivel A/B
         std::vector<float> freqCurve; // 48 puntos normalizados 0..1
     };
 
@@ -108,8 +109,11 @@ public:
         }
     }
 
-    void process(juce::AudioBuffer<float>& buffer, const SlotParams& pA, const SlotParams& pB)
+    void process(juce::AudioBuffer<float>& buffer, const SlotParams& pA, const SlotParams& pB, bool bypassAll = false)
     {
+        if (bypassAll)
+            return;
+
         const int numChannels = buffer.getNumChannels();
         const int numSamples = buffer.getNumSamples();
 
@@ -194,6 +198,19 @@ private:
         reader->read(&temp, 0, maxN, 0, true, false);
 
         const float* data = temp.getReadPointer(0);
+
+        // Energia RMS normalizada al pico para compensacion aparente A/B
+        float peak = 1e-6f;
+        double sumSq = 0.0;
+        for (int n = 0; n < maxN; ++n)
+        {
+            const float a = std::abs(data[n]);
+            if (a > peak) peak = a;
+            sumSq += (double)data[n] * (double)data[n];
+        }
+        const float rmsNorm = (float)std::sqrt(sumSq / (double)maxN) / peak;
+        outInfo.perceivedGainDb = juce::Decibels::gainToDecibels(juce::jmax(1e-4f, rmsNorm), -36.0f);
+
         constexpr int numBins = 48;
         outInfo.freqCurve.resize(numBins, 0.0f);
 

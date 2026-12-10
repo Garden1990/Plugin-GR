@@ -16,6 +16,7 @@ public:
         setColour(juce::Slider::thumbColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxTextColourId, juce::Colours::white);
         setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff10141f).withAlpha(0.94f));
         setColour(juce::ComboBox::textColourId, juce::Colours::white);
         setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff7dd3fc).withAlpha(0.45f));
@@ -27,11 +28,21 @@ public:
         setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
     }
 
+    static juce::Colour getContrastingTextColour(juce::Colour bg)
+    {
+        // Luminancia perceptual relativa
+        const float lum = 0.299f * bg.getFloatRed()
+                        + 0.587f * bg.getFloatGreen()
+                        + 0.114f * bg.getFloatBlue();
+        return lum > 0.52f ? juce::Colour(0xff090d16) : juce::Colour(0xfff8fafc);
+    }
+
     juce::Label* createSliderTextBox(juce::Slider& slider) override
     {
         auto* l = LookAndFeel_V4::createSliderTextBox(slider);
         if (l != nullptr)
         {
+            l->setBorderSize(juce::BorderSize<int>(0));
             l->setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
             l->setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
             l->setColour(juce::Label::textColourId, slider.findColour(juce::Slider::textBoxTextColourId));
@@ -42,11 +53,34 @@ public:
         return l;
     }
 
+    void drawLabel(juce::Graphics& g, juce::Label& label) override
+    {
+        g.fillAll(label.findColour(juce::Label::backgroundColourId));
+
+        if (!label.isBeingEdited())
+        {
+            auto alpha = label.isEnabled() ? 1.0f : 0.5f;
+            const auto font = getLabelFont(label);
+
+            g.setColour(label.findColour(juce::Label::textColourId).withMultipliedAlpha(alpha));
+            g.setFont(font);
+
+            auto textArea = getLabelBorderSize(label).subtractedFrom(label.getLocalBounds());
+            g.drawFittedText(label.getText(), textArea, label.getJustificationType(),
+                             juce::jmax(1, (int)((float)textArea.getHeight() / font.getHeight())),
+                             label.getMinimumHorizontalScale());
+        }
+        else if (label.isEnabled())
+        {
+            g.setColour(label.findColour(juce::Label::outlineWhenEditingColourId));
+            g.drawRect(label.getLocalBounds());
+        }
+    }
+
     static void drawPluginBackground(juce::Graphics& g, juce::Rectangle<int> bounds)
     {
         auto b = bounds.toFloat();
 
-        // Degradado luminoso lila/violeta arriba -> azul lavanda -> azul cielo vivo abajo
         juce::Colour topLilac(0xff6f4ef2);
         juce::Colour midVioletBlue(0xff5b7cf7);
         juce::Colour botSkyBlue(0xff38bdf8);
@@ -57,13 +91,11 @@ public:
         g.setGradientFill(grad);
         g.fillRect(b);
 
-        // Brillo superior sutil de estudio moderno
         juce::ColourGradient topGlow(juce::Colours::white.withAlpha(0.14f), b.getCentreX(), b.getY(),
                                      juce::Colours::transparentBlack, b.getCentreX(), b.getY() + b.getHeight() * 0.36f, false);
         g.setGradientFill(topGlow);
         g.fillRect(b);
 
-        // Trama geometrica sutil sobre el degradado claro
         g.saveState();
         const float cell = juce::jmax(54.0f, b.getWidth() / 13.0f);
         g.setColour(juce::Colours::white.withAlpha(0.085f));
@@ -78,7 +110,6 @@ public:
         }
         g.restoreState();
 
-        // Suave profundidad lateral
         juce::ColourGradient vignette(juce::Colours::transparentBlack, b.getCentreX(), b.getCentreY(),
                                       juce::Colour(0xff1e1b4b).withAlpha(0.22f), b.getX(), b.getY(), true);
         g.setGradientFill(vignette);
@@ -98,7 +129,7 @@ public:
         auto cx = bounds.getCentreX();
         auto cy = bounds.getCentreY();
 
-        const float strokeW = juce::jmax(1.8f, radius * 0.085f);
+        const float strokeW = juce::jmax(2.0f, radius * 0.092f);
 
         g.setColour(juce::Colours::black.withAlpha(0.62f));
         g.fillEllipse(cx - radius + radius * 0.08f, cy - radius + radius * 0.16f, radius * 2.0f, radius * 2.0f);
@@ -114,7 +145,27 @@ public:
         valueArc.addCentredArc(cx, cy, radius + strokeW * 0.9f, radius + strokeW * 0.9f, 0.0f,
                                rotaryStartAngle, toAngle, true);
         g.setColour(accent);
-        g.strokePath(valueArc, juce::PathStrokeType(strokeW * 1.15f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath(valueArc, juce::PathStrokeType(strokeW * 1.18f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // Si el slider tiene propiedad "discreteSteps" (ej. selector de 6 posiciones), dibuja marcas de paso alrededor
+        const int steps = (int)slider.getProperties().getWithDefault("discreteSteps", 0);
+        if (steps >= 2)
+        {
+            const int curStep = juce::roundToInt(sliderPos * (float)(steps - 1));
+            for (int st = 0; st < steps; ++st)
+            {
+                const float norm = (float)st / (float)(steps - 1);
+                const float ang = rotaryStartAngle + norm * (rotaryEndAngle - rotaryStartAngle) - juce::MathConstants<float>::halfPi;
+                const float rInner = radius + strokeW * 1.65f;
+                const float rOuter = radius + strokeW * 2.65f;
+                const float px = cx + std::cos(ang) * rOuter;
+                const float py = cy + std::sin(ang) * rOuter;
+                g.setColour(st == curStep ? accent.brighter(0.3f) : juce::Colours::white.withAlpha(0.45f));
+                g.fillEllipse(px - (st == curStep ? 2.4f : 1.6f), py - (st == curStep ? 2.4f : 1.6f),
+                              st == curStep ? 4.8f : 3.2f, st == curStep ? 4.8f : 3.2f);
+                juce::ignoreUnused(rInner);
+            }
+        }
 
         auto knobCol = slider.findColour(juce::Slider::thumbColourId);
         bool isLightKnob = (knobCol.getBrightness() > 0.72f && knobCol != juce::Colours::white);
@@ -173,7 +224,6 @@ public:
         const float botY = bounds.getBottom() - 6.0f;
         const float trackH = botY - topY;
 
-        // Marcas graduadas a ambos lados de la ranura (estilo fader de consola / Nolly)
         g.setColour(juce::Colour(0xff1e293b).withAlpha(0.55f));
         const int numTicks = 13;
         for (int i = 0; i < numTicks; ++i)
@@ -186,20 +236,17 @@ public:
             g.drawLine(cx + trackW * 0.5f + 3.0f, ty, cx + trackW * 0.5f + 3.0f + tickLen, ty, thick);
         }
 
-        // Ranura profunda del fader
         auto slotRect = juce::Rectangle<float>(cx - trackW * 0.5f, topY, trackW, trackH);
         g.setColour(juce::Colour(0xff0b0d12));
         g.fillRoundedRectangle(slotRect, trackW * 0.45f);
         g.setColour(juce::Colours::white.withAlpha(0.35f));
         g.drawRoundedRectangle(slotRect, trackW * 0.45f, 1.0f);
 
-        // Capuchon iluminado del fader (estilo LED violeta/cian Nolly)
         auto glowCol = slider.findColour(juce::Slider::thumbColourId);
         const float capW = trackW * 1.18f;
         const float capH = juce::jlimit(12.0f, 18.0f, trackH * 0.11f);
         const float cy = juce::jlimit(topY + capH * 0.5f, botY - capH * 0.5f, sliderPos);
 
-        // Halo luminoso
         g.setColour(glowCol.withAlpha(0.32f));
         g.fillRoundedRectangle(cx - capW * 0.95f, cy - capH * 0.72f, capW * 1.9f, capH * 1.44f, 4.0f);
 
@@ -215,7 +262,6 @@ public:
     static void drawPillSwitch(juce::Graphics& g, juce::Rectangle<float> bounds, bool isOn, juce::Colour activeCol)
     {
         const float h = bounds.getHeight();
-        const float w = bounds.getWidth();
         const float r = h * 0.5f;
 
         g.setColour(isOn ? activeCol.withAlpha(0.85f) : juce::Colour(0xff1e2430));
@@ -256,13 +302,13 @@ public:
 
         if (isOn)
         {
-            g.setColour(onColor.withAlpha(0.24f));
-            g.fillEllipse(cx - r * 3.1f, cy - r * 3.1f, r * 6.2f, r * 6.2f);
-            g.setColour(onColor.withAlpha(0.48f));
-            g.fillEllipse(cx - r * 2.0f, cy - r * 2.0f, r * 4.0f, r * 4.0f);
-            g.setColour(onColor.brighter(0.25f));
+            g.setColour(onColor.withAlpha(0.26f));
+            g.fillEllipse(cx - r * 3.3f, cy - r * 3.3f, r * 6.6f, r * 6.6f);
+            g.setColour(onColor.withAlpha(0.52f));
+            g.fillEllipse(cx - r * 2.1f, cy - r * 2.1f, r * 4.2f, r * 4.2f);
+            g.setColour(onColor.brighter(0.28f));
             g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
-            g.setColour(juce::Colours::white.withAlpha(0.92f));
+            g.setColour(juce::Colours::white.withAlpha(0.95f));
             g.fillEllipse(cx - r * 0.45f, cy - r * 0.55f, r * 0.6f, r * 0.5f);
         }
         else
@@ -288,16 +334,109 @@ private:
     juce::Colour accent;
 };
 
+class ModuleTabButton : public juce::Button
+{
+public:
+    explicit ModuleTabButton(const juce::String& name = {})
+        : juce::Button(name) {}
+
+    std::function<void()> onSingleClick;
+    std::function<void()> onDoubleClickAction;
+
+    void setModuleBypassed(bool bypassed)
+    {
+        if (moduleBypassed != bypassed)
+        {
+            moduleBypassed = bypassed;
+            repaint();
+        }
+    }
+
+    bool isModuleBypassed() const noexcept { return moduleBypassed; }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (isEnabled() && getLocalBounds().contains(e.getPosition()))
+        {
+            if (e.getNumberOfClicks() >= 2)
+            {
+                if (onDoubleClickAction)
+                    onDoubleClickAction();
+            }
+            else
+            {
+                if (onSingleClick)
+                    onSingleClick();
+            }
+        }
+        juce::Button::mouseUp(e);
+    }
+
+    void paintButton(juce::Graphics& g, bool isMouseOver, bool) override
+    {
+        auto b = getLocalBounds().toFloat().reduced(0.5f);
+        const bool isActive = getToggleState();
+
+        juce::Colour bg = isActive
+            ? (moduleBypassed ? juce::Colour(0xff334155) : juce::Colour(0xff0284c7))
+            : (isMouseOver ? juce::Colour(0xff1e293b) : juce::Colour(0xff121724));
+
+        if (moduleBypassed && !isActive)
+            bg = bg.withAlpha(0.58f);
+
+        g.setColour(bg);
+        g.fillRoundedRectangle(b, 6.0f);
+
+        g.setColour(isActive
+            ? (moduleBypassed ? juce::Colour(0xff94a3b8) : juce::Colour(0xff7dd3fc))
+            : juce::Colours::white.withAlpha(moduleBypassed ? 0.14f : 0.25f));
+        g.drawRoundedRectangle(b, 6.0f, 1.1f);
+
+        // Indicador LED de estado activo/bypassed del modulo
+        const float ledR = 3.2f;
+        const float ledX = b.getX() + 10.0f;
+        const float ledY = b.getCentreY();
+        g.setColour(moduleBypassed ? juce::Colour(0xff64748b) : juce::Colour(0xff22c55e));
+        g.fillEllipse(ledX - ledR, ledY - ledR, ledR * 2.0f, ledR * 2.0f);
+
+        auto textArea = b.withTrimmedLeft(16.0f).withTrimmedRight(6.0f);
+        g.setColour(moduleBypassed ? juce::Colour(0xff94a3b8) : juce::Colours::white);
+        g.setFont(juce::FontOptions(juce::jlimit(10.0f, 14.5f, b.getHeight() * 0.46f), juce::Font::bold));
+        g.drawText(getButtonText(), textArea.toNearestInt(), juce::Justification::centred);
+
+        if (moduleBypassed)
+        {
+            // Sutil linea diagonal/tachado visual en borde inferior
+            g.setColour(juce::Colour(0xfff59e0b).withAlpha(0.75f));
+            g.fillRoundedRectangle(b.getX() + 14.0f, b.getBottom() - 2.5f, b.getWidth() - 28.0f, 2.0f, 1.0f);
+        }
+    }
+
+private:
+    bool moduleBypassed = false;
+};
+
 class HoverHelpBinder : public juce::MouseListener
 {
 public:
-    HoverHelpBinder(std::function<void(const juce::String&)> cb, const juce::String& text)
-        : callback(std::move(cb)), description(text) {}
+    HoverHelpBinder(std::function<void(const juce::String&)> cb, const juce::String& text, juce::Slider* targetSlider = nullptr)
+        : callback(std::move(cb)), description(text), slider(targetSlider) {}
 
     void mouseEnter(const juce::MouseEvent&) override
     {
-        if (callback)
-            callback(description);
+        emit();
+    }
+
+    void mouseDrag(const juce::MouseEvent&) override
+    {
+        if (slider != nullptr)
+            emit();
+    }
+
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override
+    {
+        if (slider != nullptr)
+            emit();
     }
 
     void mouseExit(const juce::MouseEvent&) override
@@ -307,6 +446,17 @@ public:
     }
 
 private:
+    void emit()
+    {
+        if (!callback)
+            return;
+        if (slider != nullptr)
+            callback(description + "  [" + slider->getTextFromValue(slider->getValue()) + "]");
+        else
+            callback(description);
+    }
+
     std::function<void(const juce::String&)> callback;
     juce::String description;
+    juce::Slider* slider = nullptr;
 };

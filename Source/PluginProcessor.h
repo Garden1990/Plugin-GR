@@ -63,6 +63,7 @@ public:
     // Medidores y Afinador
     float getInputLevel() const noexcept { return inputLevel.load(std::memory_order_relaxed); }
     float getOutputLevel() const noexcept { return outputLevel.load(std::memory_order_relaxed); }
+    float getPreAmpLevel() const noexcept { return preAmpLevel.load(std::memory_order_relaxed); }
     float getDetectedPitchHz() const noexcept { return detectedPitchHz.load(std::memory_order_relaxed); }
     void applyAutoMatchEq();
 
@@ -70,6 +71,9 @@ public:
 
 private:
     void analyzePitch(const float* samples, int numSamples);
+    juce::File findBundledPresetsFolder() const;
+    juce::File findBundledFactoryIRsFolder() const;
+    void ensureDefaultIRLoaded();
 
     PreEffectsEngine preFxEngine;
     AmpEngine ampEngine;
@@ -77,15 +81,15 @@ private:
     GraphicEqEngine eqEngine;
     PostEffectsEngine postFxEngine;
 
-    juce::File findBundledPresetsFolder() const;
-
     juce::File irFolder;
+    juce::File factoryIrFolder;
     juce::File presetsFolder;
     juce::String currentPresetName { "01 - BE-100 Rock Anthem" };
     juce::Array<juce::File> availableIRFiles;
     std::unique_ptr<juce::PropertiesFile> appProperties;
 
     std::atomic<float> inputLevel { 0.0f };
+    std::atomic<float> preAmpLevel { 0.0f };
     std::atomic<float> outputLevel { 0.0f };
     std::atomic<float> detectedPitchHz { 0.0f };
 

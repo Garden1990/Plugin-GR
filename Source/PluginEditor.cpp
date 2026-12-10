@@ -16,6 +16,13 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 {
     setLookAndFeel(&lnf);
 
+    const juce::String bypassIds[] = {
+        ParamIDs::preFxBypass, ParamIDs::ampBypass, ParamIDs::irBypass,
+        ParamIDs::eqEnabled, ParamIDs::postFxBypass, ParamIDs::globalBypass
+    };
+    for (const auto& id : bypassIds)
+        processor.apvts.addParameterListener(id, this);
+
     boundsConstrainer.setFixedAspectRatio((double)baseWidth / (double)baseHeight);
     boundsConstrainer.setMinimumSize(825, 510);
     boundsConstrainer.setMaximumSize(2200, 1360);
@@ -26,15 +33,38 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     resizerCorner = std::make_unique<juce::ResizableCornerComponent>(this, &boundsConstrainer);
     addAndMakeVisible(resizerCorner.get());
 
-    // Fila superior: 5 pestanas de modulos + Oversampling
+    // Fila superior: 5 pestanas (clic = cambiar vista, doble clic = bypass de bloque)
     const char* tabNames[5] = { "PRE FX", "AMPS", "CAB / IR", "EQ 9-BAND", "POST FX" };
     for (int i = 0; i < 5; ++i)
     {
         tabButtons[i].setButtonText(tabNames[i]);
         tabButtons[i].setClickingTogglesState(false);
-        tabButtons[i].onClick = [this, i] { setActiveTab(i); };
+        tabButtons[i].onSingleClick = [this, i] { setActiveTab(i); };
+        tabButtons[i].onDoubleClickAction = [this, i] { toggleModuleBypassByTab(i); };
         addAndMakeVisible(tabButtons[i]);
     }
+
+    // Comparador A/B + Bypass Global
+    slotABtn.setClickingTogglesState(false);
+    slotBBtn.setClickingTogglesState(false);
+    slotABtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
+    slotBBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffa855f7));
+    slotABtn.setToggleState(true, juce::dontSendNotification);
+    slotBBtn.setToggleState(false, juce::dontSendNotification);
+    slotABtn.onClick = [this] { switchABSlot(0); };
+    slotBBtn.onClick = [this] { switchABSlot(1); };
+    addAndMakeVisible(slotABtn);
+    addAndMakeVisible(slotBBtn);
+
+    stateSlotA = processor.apvts.copyState();
+    stateSlotB = processor.apvts.copyState();
+
+    globalBypassBtn.setClickingTogglesState(true);
+    globalBypassBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff141926));
+    globalBypassBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffef4444));
+    globalBypassBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+    addAndMakeVisible(globalBypassBtn);
+    globalBypassAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.apvts, ParamIDs::globalBypass, globalBypassBtn);
 
     osLabel.setText("OS", juce::dontSendNotification);
     osLabel.setJustificationType(juce::Justification::centredRight);
@@ -46,7 +76,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(osCombo);
     osAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor.apvts, ParamIDs::oversampleMode, osCombo);
 
-    // Barra superior estilo Neural DSP (INPUT | GATE | INPUT MODE | PRESET BAR | DOUBLER | OUTPUT)
+    // Barra superior (INPUT | GATE | INPUT MODE | PRESET BAR | DOUBLER | OUTPUT)
     auto setupHeaderTitle = [this](juce::Label& l, const juce::String& txt, juce::Justification just = juce::Justification::centred)
     {
         l.setText(txt, juce::dontSendNotification);
@@ -61,10 +91,14 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     setupHeaderTitle(doublerHeaderLabel,   "DOUBLER", juce::Justification::centredRight);
     setupHeaderTitle(outputHeaderLabel,    "OUTPUT");
 
-    auto setupHeaderKnob = [this](juce::Slider& s, const juce::String& suffix, juce::Colour accent)
+    // INPUT y OUTPUT conservan lectura fija sin recuadro; GATE y DOUBLER muestran valor vivo en barra inferior
+    auto setupHeaderKnob = [this](juce::Slider& s, const juce::String& suffix, juce::Colour accent, bool showFixedText)
     {
         s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 58, 14);
+        if (showFixedText)
+            s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 58, 14);
+        else
+            s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         s.setTextValueSuffix(suffix);
         s.setScrollWheelEnabled(true);
         s.setColour(juce::Slider::rotarySliderFillColourId, accent);
@@ -73,10 +107,10 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
         addAndMakeVisible(s);
     };
 
-    setupHeaderKnob(inputSlider,         " dB", juce::Colour(0xff38bdf8));
-    setupHeaderKnob(gateThreshSlider,    " dB", juce::Colour(0xff38bdf8));
-    setupHeaderKnob(doublerSpreadSlider, " ms", juce::Colour(0xffa855f7));
-    setupHeaderKnob(outputSlider,        " dB", juce::Colour(0xff38bdf8));
+    setupHeaderKnob(inputSlider,         " dB", juce::Colour(0xff38bdf8), true);
+    setupHeaderKnob(gateThreshSlider,    " dB", juce::Colour(0xff38bdf8), false);
+    setupHeaderKnob(doublerSpreadSlider, " ms", juce::Colour(0xffa855f7), false);
+    setupHeaderKnob(outputSlider,        " dB", juce::Colour(0xff38bdf8), true);
 
     addAndMakeVisible(gateToggle);
     addAndMakeVisible(doublerToggle);
@@ -88,7 +122,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     doublerOnAtt     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.apvts, ParamIDs::doublerEnabled, doublerToggle);
     outputAtt        = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processor.apvts, ParamIDs::outputGain, outputSlider);
 
-    // Input Mode compacto (toggle STEREO / MONO)
     auto syncInputModeUI = [this](bool isStereo)
     {
         inputModeBtn.setButtonText(isStereo ? "STEREO" : "MONO");
@@ -111,7 +144,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(inputModeBtn);
     syncInputModeUI(processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f);
 
-    // Barra central de Presets en una sola fila limpia: [<-] [->] [Dropdown] [SAVE] [...]
     auto styleMiniActionBtn = [this](juce::TextButton& b, bool primary = false)
     {
         b.setColour(juce::TextButton::buttonColourId, primary ? juce::Colour(0xff1e293b) : juce::Colour(0xff141926));
@@ -134,6 +166,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
             processor.loadPresetFromFile(presetFiles.getReference(id - 2));
             syncInputModeUI(processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f);
             refreshCabIRView();
+            syncTabBypassVisuals();
         }
     };
 
@@ -249,6 +282,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 
     installGlobalHoverHelp();
     refreshCabIRView();
+    syncTabBypassVisuals();
     setActiveTab(1);
     startTimerHz(25);
 }
@@ -256,7 +290,80 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 RioaudioEditor::~RioaudioEditor()
 {
     stopTimer();
+    const juce::String bypassIds[] = {
+        ParamIDs::preFxBypass, ParamIDs::ampBypass, ParamIDs::irBypass,
+        ParamIDs::eqEnabled, ParamIDs::postFxBypass, ParamIDs::globalBypass
+    };
+    for (const auto& id : bypassIds)
+        processor.apvts.removeParameterListener(id, this);
     setLookAndFeel(nullptr);
+}
+
+void RioaudioEditor::parameterChanged(const juce::String&, float)
+{
+    juce::MessageManager::callAsync([this] { syncTabBypassVisuals(); });
+}
+
+void RioaudioEditor::syncTabBypassVisuals()
+{
+    tabButtons[0].setModuleBypassed(processor.apvts.getRawParameterValue(ParamIDs::preFxBypass)->load() > 0.5f);
+    tabButtons[1].setModuleBypassed(processor.apvts.getRawParameterValue(ParamIDs::ampBypass)->load() > 0.5f);
+    tabButtons[2].setModuleBypassed(processor.apvts.getRawParameterValue(ParamIDs::irBypass)->load() > 0.5f);
+    tabButtons[3].setModuleBypassed(processor.apvts.getRawParameterValue(ParamIDs::eqEnabled)->load() < 0.5f);
+    tabButtons[4].setModuleBypassed(processor.apvts.getRawParameterValue(ParamIDs::postFxBypass)->load() > 0.5f);
+}
+
+void RioaudioEditor::toggleModuleBypassByTab(int index)
+{
+    const char* names[5] = { "PRE FX", "AMPS", "CAB / IR", "EQ 9-BAND", "POST FX" };
+    bool nowBypassed = false;
+
+    auto toggleBoolParam = [this](const juce::String& id) -> bool
+    {
+        if (auto* p = processor.apvts.getParameter(id))
+        {
+            const bool cur = processor.apvts.getRawParameterValue(id)->load() > 0.5f;
+            const bool next = !cur;
+            p->setValueNotifyingHost(next ? 1.0f : 0.0f);
+            return next;
+        }
+        return false;
+    };
+
+    switch (index)
+    {
+        case 0: nowBypassed = toggleBoolParam(ParamIDs::preFxBypass); break;
+        case 1: nowBypassed = toggleBoolParam(ParamIDs::ampBypass); break;
+        case 2: nowBypassed = toggleBoolParam(ParamIDs::irBypass); break;
+        case 3: nowBypassed = !toggleBoolParam(ParamIDs::eqEnabled); break;
+        case 4: nowBypassed = toggleBoolParam(ParamIDs::postFxBypass); break;
+        default: break;
+    }
+
+    syncTabBypassVisuals();
+    setHoverDescription(juce::String(names[index]) + (nowBypassed ? " [BYPASSED]" : " [ACTIVO]"));
+}
+
+void RioaudioEditor::switchABSlot(int targetSlot)
+{
+    if (targetSlot == activeABSlot)
+        return;
+
+    if (activeABSlot == 0)
+        stateSlotA = processor.apvts.copyState();
+    else
+        stateSlotB = processor.apvts.copyState();
+
+    activeABSlot = targetSlot;
+    slotABtn.setToggleState(activeABSlot == 0, juce::dontSendNotification);
+    slotBBtn.setToggleState(activeABSlot == 1, juce::dontSendNotification);
+
+    const auto& nextTree = (activeABSlot == 0) ? stateSlotA : stateSlotB;
+    if (nextTree.isValid())
+        processor.apvts.replaceState(nextTree.createCopy());
+
+    syncTabBypassVisuals();
+    setHoverDescription(activeABSlot == 0 ? "Comparador A/B: Banco A activo" : "Comparador A/B: Banco B activo");
 }
 
 void RioaudioEditor::timerCallback()
@@ -271,6 +378,8 @@ void RioaudioEditor::timerCallback()
         repaint(0, 0, getWidth(), juce::roundToInt(132.0f * scale));
     }
 
+    ampView.setInputDriveLevel(processor.getPreAmpLevel());
+
     const bool st = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
     if (inputModeBtn.getToggleState() != st)
     {
@@ -282,42 +391,54 @@ void RioaudioEditor::timerCallback()
 void RioaudioEditor::setHoverDescription(const juce::String& text)
 {
     if (text.isEmpty())
-        helpDescriptionLabel.setText("RIOAUDIO  |  Pasa el cursor sobre cualquier control o boton para ver su funcion.", juce::dontSendNotification);
+    {
+        const bool isBypassed = processor.apvts.getRawParameterValue(ParamIDs::globalBypass)->load() > 0.5f;
+        if (isBypassed)
+            helpDescriptionLabel.setText("RIOAUDIO  |  [GLOBAL BYPASS ACTIVO] Senal limpia directa.", juce::dontSendNotification);
+        else
+            helpDescriptionLabel.setText("RIOAUDIO  |  Clic en pestana para ver modulo · Doble clic para activar/desactivar.", juce::dontSendNotification);
+    }
     else
+    {
         helpDescriptionLabel.setText(text, juce::dontSendNotification);
+    }
 }
 
 void RioaudioEditor::installGlobalHoverHelp()
 {
-    auto addHelp = [this](juce::Component& c, const juce::String& desc)
+    auto addHelp = [this](juce::Component& c, const juce::String& desc, juce::Slider* s = nullptr)
     {
-        auto b = std::make_unique<HoverHelpBinder>([this](const juce::String& s) { setHoverDescription(s); }, desc);
+        auto b = std::make_unique<HoverHelpBinder>([this](const juce::String& str) { setHoverDescription(str); }, desc, s);
         c.addMouseListener(b.get(), true);
         helpBinders.push_back(std::move(b));
     };
 
-    addHelp(tabButtons[0], "PRE FX: Puerta de ruido y pedales previos (haz clic en el footswitch de cada pedal para activarlo).");
-    addHelp(tabButtons[1], "AMPS: Selecciona y ajusta los 9 amplificadores con su estetica y controles dedicados.");
-    addHelp(tabButtons[2], "CAB / IR: Cargador dual de impulsos con buscador, curva de frecuencia, HPF/LPF y alineacion.");
-    addHelp(tabButtons[3], "EQ 9-BAND: Ecualizador grafico de 9 bandas con filtros HPF/LPF y curva visual en tiempo real.");
-    addHelp(tabButtons[4], "POST FX: Pedales posteriores de Delay (Tape/Digital/Ping-Pong), Reverb de estudio y Chorus estereo.");
+    addHelp(tabButtons[0], "PRE FX: Clic para abrir pedales previos · Doble clic para activar/desactivar el modulo entero.");
+    addHelp(tabButtons[1], "AMPS: Clic para abrir amplificadores · Doble clic para activar/desactivar el bloque de ampli.");
+    addHelp(tabButtons[2], "CAB / IR: Clic para abrir cabinas · Doble clic para activar/desactivar la simulacion de altavoz.");
+    addHelp(tabButtons[3], "EQ 9-BAND: Clic para abrir ecualizador · Doble clic para activar/desactivar el modulo EQ.");
+    addHelp(tabButtons[4], "POST FX: Clic para abrir efectos · Doble clic para activar/desactivar Delay, Reverb y Chorus.");
 
-    addHelp(inputSlider,         "INPUT: Ajusta la ganancia de entrada antes de entrar al procesamiento de Rioaudio.");
-    addHelp(gateThreshSlider,    "GATE THRESH: Umbral en dB de la puerta de ruido inteligente global.");
-    addHelp(gateToggle,          "GATE ON/OFF: Activa o desactiva rapidamente la puerta de ruido desde la barra superior.");
-    addHelp(inputModeBtn,        "INPUT MODE: Alterna entre STEREO (canales L/R independientes) y MONO (canal 1 duplicado a ambos lados).");
+    addHelp(slotABtn,        "Comparador A: Carga o edita el banco de sonido A.");
+    addHelp(slotBBtn,        "Comparador B: Alterna al banco B para comparar dos ajustes al instante.");
+    addHelp(globalBypassBtn, "BYPASS GLOBAL: Desactiva todo el procesamiento del plugin para comparar con la guitarra limpia.");
+
+    addHelp(inputSlider,         "INPUT: Ganancia de entrada antes de entrar al procesamiento.", &inputSlider);
+    addHelp(gateThreshSlider,    "GATE THRESH: Umbral de puerta de ruido inteligente.", &gateThreshSlider);
+    addHelp(gateToggle,          "GATE ON/OFF: Activa o desactiva la puerta de ruido desde la barra superior.");
+    addHelp(inputModeBtn,        "INPUT MODE: Alterna entre STEREO y MONO.");
     addHelp(prevPresetBtn,       "Preset anterior: Carga el preset anterior de la lista.");
     addHelp(nextPresetBtn,       "Preset siguiente: Carga el siguiente preset de la lista.");
     addHelp(savePresetBtn,       "SAVE: Sobrescribe el preset actual con los cambios realizados.");
     addHelp(presetMenuBtn,       "Mas opciones de preset: Guardar como (.rio) o eliminar el preset actual.");
     addHelp(presetCombo,         "Presets: Selecciona tus sonidos guardados en Documentos/Rioaudio_Presets.");
-    addHelp(doublerToggle,       "DOUBLER ON/OFF: Activa el duplicador estereo para ensanchar guitarras ritmicas.");
-    addHelp(doublerSpreadSlider, "DOUBLER SPREAD: Ajusta el micro-retardo estereo (1 a 25 ms) entre canal izquierdo y derecho.");
-    addHelp(outputSlider,        "OUTPUT: Ajusta el nivel general de salida de Rioaudio.");
-    addHelp(osCombo,             "OVERSAMPLING: Elige 2x para baja latencia en directo o 4x / 8x para maxima definicion.");
+    addHelp(doublerToggle,       "DOUBLER ON/OFF: Activa el duplicador estereo.");
+    addHelp(doublerSpreadSlider, "DOUBLER SPREAD: Micro-retardo estereo (1 a 25 ms).", &doublerSpreadSlider);
+    addHelp(outputSlider,        "OUTPUT: Nivel general de salida de Rioaudio.", &outputSlider);
+    addHelp(osCombo,             "OVERSAMPLING: Elige 2x para baja latencia o 4x / 8x para maxima definicion.");
     addHelp(tunerBtn,            "TUNER: Abre o cierra el afinador cromatico en tiempo real.");
-    addHelp(audioSettingsBtn,    "Audio Settings: Abre la configuracion de dispositivo de audio y tamaño de buffer en modo Standalone.");
-    addHelp(limiterBtn,          "LIMITER: Limitador transparente de seguridad (-0.3 dBFS) en la salida para evitar saturacion digital.");
+    addHelp(audioSettingsBtn,    "Audio Settings: Configuracion de tarjeta de audio y buffer en Standalone.");
+    addHelp(limiterBtn,          "LIMITER: Limitador transparente de seguridad (-0.3 dBFS) en la salida.");
 }
 
 void RioaudioEditor::refreshPresetsCombo()
@@ -433,29 +554,24 @@ void RioaudioEditor::paint(juce::Graphics& g)
     const float scale = (float)getWidth() / (float)baseWidth;
     SuiteLookAndFeel::drawPluginBackground(g, getLocalBounds());
 
-    // Cabecera de 2 niveles estilo Neural DSP (126px base)
     const int row1H = juce::roundToInt(40.0f * scale);
     const int topH  = juce::roundToInt(126.0f * scale);
 
-    // Franja superior de pestanas
     g.setColour(juce::Colour(0xff090c14).withAlpha(0.88f));
     g.fillRect(0, 0, getWidth(), row1H);
     g.setColour(juce::Colours::white.withAlpha(0.12f));
     g.fillRect(0, row1H - 1, getWidth(), 1);
 
-    // Franja principal de controles globales (INPUT | GATE | INPUT MODE | PRESETS | DOUBLER | OUTPUT)
     g.setColour(juce::Colour(0xff10141f).withAlpha(0.84f));
     g.fillRect(0, row1H, getWidth(), topH - row1H);
     g.setColour(juce::Colours::white.withAlpha(0.20f));
     g.fillRect(0, topH - 1, getWidth(), 1);
 
-    // Logo RIOAUDIO en fila 1
     g.setColour(juce::Colours::white);
     g.setFont(juce::FontOptions(17.0f * scale, juce::Font::bold));
     g.drawText("RIOAUDIO", juce::roundToInt(18.0f * scale), juce::roundToInt(7.0f * scale),
-               juce::roundToInt(130.0f * scale), juce::roundToInt(26.0f * scale), juce::Justification::left);
+               juce::roundToInt(118.0f * scale), juce::roundToInt(26.0f * scale), juce::Justification::left);
 
-    // Separadores verticales sutiles entre bloques estilo Neural DSP
     auto drawSep = [&](float x)
     {
         g.setColour(juce::Colours::white.withAlpha(0.14f));
@@ -467,7 +583,6 @@ void RioaudioEditor::paint(juce::Graphics& g)
     drawSep((float)getWidth() - 236.0f * scale);
     drawSep((float)getWidth() - 118.0f * scale);
 
-    // Medidores de nivel estilo compresor junto a INPUT y OUTPUT
     auto drawCompressorMeter = [&](float x, float y, float w, float h, float level)
     {
         g.setColour(juce::Colour(0xff070a12));
@@ -505,15 +620,12 @@ void RioaudioEditor::paint(juce::Graphics& g)
     drawCompressorMeter(14.0f * scale, meterY, 9.0f * scale, meterH, meterIn);
     drawCompressorMeter((float)getWidth() - 23.0f * scale, meterY, 9.0f * scale, meterH, meterOut);
 
-    // Barra inferior
     const int bottomH = juce::roundToInt(42.0f * scale);
     auto bottomRect = juce::Rectangle<int>(0, getHeight() - bottomH, getWidth(), bottomH);
     g.setColour(juce::Colour(0xff0b0e17).withAlpha(0.88f));
     g.fillRect(bottomRect);
     g.setColour(juce::Colours::white.withAlpha(0.22f));
     g.fillRect(0, getHeight() - bottomH, getWidth(), 1);
-
-
 }
 
 void RioaudioEditor::resized()
@@ -525,17 +637,21 @@ void RioaudioEditor::resized()
     const int topH  = S(126.0f);
     const int bottomH = S(42.0f);
 
-    // FILA 1: 5 Pestanas centradas + OS a la derecha
-    int tabW = S(114.0f);
+    // FILA 1: Logo izquierda | A/B | 5 Pestanas centradas | BYPASS + OS derecha
+    slotABtn.setBounds(S(136.0f), S(7.0f), S(28.0f), S(26.0f));
+    slotBBtn.setBounds(S(168.0f), S(7.0f), S(28.0f), S(26.0f));
+
+    int tabW = S(112.0f);
     int startX = (getWidth() - tabW * 5) / 2;
     for (int i = 0; i < 5; ++i)
         tabButtons[i].setBounds(startX + i * tabW + S(3.0f), S(6.0f), tabW - S(6.0f), S(28.0f));
 
+    globalBypassBtn.setBounds(getWidth() - S(236.0f), S(7.0f), S(72.0f), S(26.0f));
     osLabel.setFont(juce::FontOptions(juce::jlimit(9.0f, 14.0f, 10.5f * s), juce::Font::bold));
     osLabel.setBounds(getWidth() - S(156.0f), S(7.0f), S(28.0f), S(26.0f));
     osCombo.setBounds(getWidth() - S(124.0f), S(7.0f), S(100.0f), S(26.0f));
 
-    // FILA 2: Barra global estilo Neural DSP
+    // FILA 2: Barra global limpia
     const float hdrFont = juce::jlimit(8.5f, 14.0f, 10.2f * s);
     const int tbW = S(56.0f);
     const int tbH = S(14.0f);
@@ -543,28 +659,26 @@ void RioaudioEditor::resized()
     const int yKnob = row1H + S(22.0f);
     const int knobH = S(56.0f);
 
-    // 1. INPUT (x: 28 .. 114)
+    // 1. INPUT (con lectura fija limpia)
     inputHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     inputHeaderLabel.setBounds(S(28.0f), yHdr, S(86.0f), S(15.0f));
     inputSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
     inputSlider.setBounds(S(28.0f), yKnob, S(86.0f), knobH);
 
-    // 2. GATE + Pill Switch (x: 122 .. 232)
+    // 2. GATE + Pill Switch
     gateHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     gateHeaderLabel.setBounds(S(126.0f), yHdr, S(54.0f), S(15.0f));
     gateToggle.setBounds(S(186.0f), yHdr + S(1.0f), S(30.0f), S(13.0f));
-    gateThreshSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
-    gateThreshSlider.setBounds(S(134.0f), yKnob, S(86.0f), knobH);
+    gateThreshSlider.setBounds(S(146.0f), yKnob, S(62.0f), knobH);
 
-    // 3. INPUT MODE compacto (x: 242 .. 344)
+    // 3. INPUT MODE
     inputModeHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     inputModeHeaderLabel.setBounds(S(242.0f), yHdr, S(100.0f), S(15.0f));
     inputModeBtn.setBounds(S(250.0f), row1H + S(33.0f), S(84.0f), S(28.0f));
 
-    // 4. PRESET BAR CENTRAL en una sola fila (x: 362 .. width - 250)
+    // 4. PRESET BAR CENTRAL
     const int presetLeft = S(362.0f);
     const int presetRight = getWidth() - S(250.0f);
-    const int presetW = presetRight - presetLeft;
     const int barY = row1H + S(31.0f);
     const int barH = S(32.0f);
     const int navW = S(30.0f);
@@ -581,15 +695,14 @@ void RioaudioEditor::resized()
     const int comboW = juce::jmax(S(120.0f), (presetRight - menuW - gap - saveW - gap) - comboX);
     presetCombo.setBounds(comboX, barY, comboW, barH);
 
-    // 5. DOUBLER + Pill Switch (x: width - 232 .. width - 122)
+    // 5. DOUBLER + Pill Switch
     const int dblX = getWidth() - S(232.0f);
     doublerHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     doublerHeaderLabel.setBounds(dblX + S(2.0f), yHdr, S(68.0f), S(15.0f));
     doublerToggle.setBounds(dblX + S(74.0f), yHdr + S(1.0f), S(30.0f), S(13.0f));
-    doublerSpreadSlider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, tbW, tbH);
-    doublerSpreadSlider.setBounds(dblX + S(12.0f), yKnob, S(86.0f), knobH);
+    doublerSpreadSlider.setBounds(dblX + S(24.0f), yKnob, S(62.0f), knobH);
 
-    // 6. OUTPUT (x: width - 114 .. width - 28)
+    // 6. OUTPUT (con lectura fija limpia)
     const int outX = getWidth() - S(114.0f);
     outputHeaderLabel.setFont(juce::FontOptions(hdrFont, juce::Font::bold));
     outputHeaderLabel.setBounds(outX, yHdr, S(86.0f), S(15.0f));
@@ -604,7 +717,7 @@ void RioaudioEditor::resized()
     graphicEqView.setBounds(centerArea);
     postFxView.setBounds(centerArea);
 
-    // Barra inferior: TUNER + Audio Settings + Ayuda contextual
+    // Barra inferior viva
     int botY = getHeight() - bottomH + S(6.0f);
     int botH = bottomH - S(12.0f);
     tunerBtn.setBounds(S(14.0f), botY, S(82.0f), botH);

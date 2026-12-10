@@ -23,12 +23,21 @@ public:
             &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
             &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
         };
+        const juce::String* fIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
         for (int i = 0; i < 9; ++i)
+        {
             apvts.addParameterListener(*ids[i], this);
+            apvts.addParameterListener(*fIds[i], this);
+        }
 
         hpfSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         hpfSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         hpfSlider.setScrollWheelEnabled(true);
+        hpfSlider.setTextValueSuffix(" Hz");
         hpfSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffa855f7));
         hpfSlider.setColour(juce::Slider::thumbColourId, juce::Colour(0xffcbd5e1));
         hpfSlider.onValueChange = [this] { updateHeaderReadouts(); repaint(); };
@@ -41,6 +50,7 @@ public:
         lpfSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         lpfSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         lpfSlider.setScrollWheelEnabled(true);
+        lpfSlider.setTextValueSuffix(" Hz");
         lpfSlider.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffa855f7));
         lpfSlider.setColour(juce::Slider::thumbColourId, juce::Colour(0xffcbd5e1));
         lpfSlider.onValueChange = [this] { updateHeaderReadouts(); repaint(); };
@@ -78,9 +88,18 @@ public:
                 &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
                 &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
             };
+            const juce::String* freqIds[9] = {
+                &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+                &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+                &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+            };
             for (int i = 0; i < 9; ++i)
+            {
                 if (auto* p = apvts.getParameter(*bandIds[i]))
                     p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+                if (auto* fp = apvts.getParameter(*freqIds[i]))
+                    fp->setValueNotifyingHost(fp->convertTo0to1(GraphicEqEngine::defaultBandFreqs[i]));
+            }
             if (auto* hp = apvts.getParameter(ParamIDs::eqHpfFreq))
                 hp->setValueNotifyingHost(hp->convertTo0to1(20.0f));
             if (auto* lp = apvts.getParameter(ParamIDs::eqLpfFreq))
@@ -88,13 +107,13 @@ public:
         };
         addAndMakeVisible(flatBtn);
 
-        const char* freqNames[9] = { "75 Hz", "150 Hz", "250 Hz", "400 Hz", "800 Hz", "1.5 kHz", "4.5 kHz", "8 kHz", "12 kHz" };
         for (int i = 0; i < 9; ++i)
         {
             bandSliders[i].setSliderStyle(juce::Slider::LinearVertical);
             bandSliders[i].setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             bandSliders[i].setScrollWheelEnabled(true);
             bandSliders[i].setDoubleClickReturnValue(true, 0.0);
+            bandSliders[i].setTextValueSuffix(" dB");
             bandSliders[i].setColour(juce::Slider::thumbColourId, juce::Colour(0xffa855f7));
             bandSliders[i].onValueChange = [this] { updateHeaderReadouts(); repaint(); };
             addAndMakeVisible(bandSliders[i]);
@@ -104,7 +123,6 @@ public:
             dbLabels[i].setColour(juce::Label::textColourId, juce::Colour(0xff1e293b));
             addAndMakeVisible(dbLabels[i]);
 
-            freqLabels[i].setText(freqNames[i], juce::dontSendNotification);
             freqLabels[i].setJustificationType(juce::Justification::centred);
             freqLabels[i].setColour(juce::Label::textColourId, juce::Colour(0xff0f172a));
             addAndMakeVisible(freqLabels[i]);
@@ -130,8 +148,83 @@ public:
             &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
             &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
         };
+        const juce::String* fIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
         for (int i = 0; i < 9; ++i)
+        {
             apvts.removeParameterListener(*ids[i], this);
+            apvts.removeParameterListener(*fIds[i], this);
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        draggedNode = hitTestGraphNode(e.position);
+        if (draggedNode >= 0)
+            repaint();
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (draggedNode < 0)
+            return;
+
+        auto plot = getPlotRect();
+        if (plot.isEmpty())
+            return;
+
+        const float normY = juce::jlimit(0.0f, 1.0f, (e.position.y - plot.getY()) / plot.getHeight());
+        const float newDb = juce::roundToInt((12.0f - normY * 24.0f) * 10.0f) / 10.0f;
+
+        const float minLog = std::log10(20.0f);
+        const float maxLog = std::log10(20000.0f);
+        const float normX = juce::jlimit(0.0f, 1.0f, (e.position.x - plot.getX()) / plot.getWidth());
+        const float rawFreq = std::pow(10.0f, minLog + normX * (maxLog - minLog));
+
+        const juce::String* bandIds[9] = {
+            &ParamIDs::eqBand0, &ParamIDs::eqBand1, &ParamIDs::eqBand2,
+            &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
+            &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
+        };
+        const juce::String* freqIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
+
+        if (auto* gp = apvts.getParameter(*bandIds[draggedNode]))
+            gp->setValueNotifyingHost(gp->convertTo0to1(juce::jlimit(-12.0f, 12.0f, newDb)));
+
+        float currentFreq = apvts.getRawParameterValue(*freqIds[draggedNode])->load();
+        if (!e.mods.isShiftDown())
+        {
+            if (auto* fp = apvts.getParameter(*freqIds[draggedNode]))
+            {
+                fp->setValueNotifyingHost(fp->convertTo0to1(rawFreq));
+                currentFreq = apvts.getRawParameterValue(*freqIds[draggedNode])->load();
+            }
+        }
+
+        updateHeaderReadouts();
+        if (hoverCallback)
+        {
+            hoverCallback("Banda " + juce::String(draggedNode + 1) + ": "
+                + formatFreq(currentFreq) + "  |  "
+                + (newDb > 0.05f ? "+" : "") + juce::String(newDb, 1) + " dB  (Shift+arrastrar bloquea Hz)");
+        }
+        repaint();
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (draggedNode >= 0)
+        {
+            draggedNode = -1;
+            repaint();
+        }
     }
 
     void paint(juce::Graphics& g) override
@@ -209,7 +302,7 @@ public:
         auto fadersArea = inner.reduced(S(12.0f), 0);
         const int colW = fadersArea.getWidth() / 9;
         const float dbFont = juce::jlimit(8.5f, 14.0f, 10.5f * s);
-        const float fqFont = juce::jlimit(9.0f, 15.0f, 11.2f * s);
+        const float fqFont = juce::jlimit(9.0f, 15.0f, 11.0f * s);
 
         for (int i = 0; i < 9; ++i)
         {
@@ -225,6 +318,13 @@ public:
     }
 
 private:
+    static juce::String formatFreq(float hz)
+    {
+        if (hz >= 1000.0f)
+            return juce::String(hz / 1000.0f, 2).trimCharactersAtEnd("0").trimCharactersAtEnd(".") + " kHz";
+        return juce::String(juce::roundToInt(hz)) + " Hz";
+    }
+
     juce::Rectangle<float> getChassisRect() const
     {
         const float w = (float)getWidth();
@@ -242,35 +342,77 @@ private:
         return juce::Rectangle<float>(44.0f * s, top, w - 88.0f * s, h - top - 10.0f * s);
     }
 
+    juce::Rectangle<float> getPlotRect() const
+    {
+        const float s = (float)getWidth() / 1060.0f;
+        return getGraphRect().withTrimmedLeft(44.0f * s).withTrimmedRight(24.0f * s)
+                             .withTrimmedTop(18.0f * s).withTrimmedBottom(24.0f * s);
+    }
+
+    int hitTestGraphNode(juce::Point<float> pt) const
+    {
+        const float s = (float)getWidth() / 1060.0f;
+        auto plot = getPlotRect();
+        if (!plot.expanded(12.0f * s).contains(pt))
+            return -1;
+
+        const float minLog = std::log10(20.0f);
+        const float maxLog = std::log10(20000.0f);
+        const juce::String* freqIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
+
+        int bestIdx = -1;
+        float bestDist = 18.0f * s;
+        for (int b = 0; b < 9; ++b)
+        {
+            const float f0 = apvts.getRawParameterValue(*freqIds[b])->load();
+            const float normX = (std::log10(f0) - minLog) / (maxLog - minLog);
+            const float db = (float)bandSliders[b].getValue();
+            const float normY = (12.0f - db) / 24.0f;
+            const float px = plot.getX() + normX * plot.getWidth();
+            const float py = plot.getY() + normY * plot.getHeight();
+            const float dist = pt.getDistanceFrom({ px, py });
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestIdx = b;
+            }
+        }
+        return bestIdx;
+    }
+
     void updateHeaderReadouts()
     {
         const float hpf = (float)hpfSlider.getValue();
         const bool hpfActive = (hpf > 21.0f);
         hpfSlider.setColour(juce::Slider::rotarySliderFillColourId,
                             hpfActive ? juce::Colour(0xffa855f7) : juce::Colour(0xff64748b));
-        if (!hpfActive)
-            hpfHeaderLabel.setText("HPF: OFF", juce::dontSendNotification);
-        else if (hpf >= 1000.0f)
-            hpfHeaderLabel.setText("HPF: " + juce::String(hpf / 1000.0f, 1) + " kHz", juce::dontSendNotification);
-        else
-            hpfHeaderLabel.setText("HPF: " + juce::String(juce::roundToInt(hpf)) + " Hz", juce::dontSendNotification);
+        hpfHeaderLabel.setText(hpfActive ? ("HPF: " + formatFreq(hpf)) : "HPF: OFF", juce::dontSendNotification);
 
         const float lpf = (float)lpfSlider.getValue();
         const bool lpfActive = (lpf < 19900.0f);
         lpfSlider.setColour(juce::Slider::rotarySliderFillColourId,
                             lpfActive ? juce::Colour(0xffa855f7) : juce::Colour(0xff64748b));
-        if (!lpfActive)
-            lpfHeaderLabel.setText("LPF: OFF", juce::dontSendNotification);
-        else if (lpf >= 1000.0f)
-            lpfHeaderLabel.setText("LPF: " + juce::String(lpf / 1000.0f, 1) + " kHz", juce::dontSendNotification);
-        else
-            lpfHeaderLabel.setText("LPF: " + juce::String(juce::roundToInt(lpf)) + " Hz", juce::dontSendNotification);
+        lpfHeaderLabel.setText(lpfActive ? ("LPF: " + formatFreq(lpf)) : "LPF: OFF", juce::dontSendNotification);
+
+        const juce::String* freqIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
 
         for (int i = 0; i < 9; ++i)
         {
-            const float val = (float)bandSliders[i].getValue();
-            juce::String prefix = (val > 0.05f) ? "+" : "";
+            float val = (float)bandSliders[i].getValue();
+            if (std::abs(val) < 0.04f) val = 0.0f;
+            juce::String prefix = (val > 0.04f) ? "+" : "";
             dbLabels[i].setText(prefix + juce::String(val, 1) + " dB", juce::dontSendNotification);
+
+            const float f0 = apvts.getRawParameterValue(*freqIds[i])->load();
+            freqLabels[i].setText(formatFreq(f0), juce::dontSendNotification);
         }
     }
 
@@ -284,10 +426,7 @@ private:
         g.drawRoundedRectangle(box, 12.0f * s, 1.2f * s);
 
         const float padL = 44.0f * s;
-        const float padR = 24.0f * s;
-        const float padT = 18.0f * s;
-        const float padB = 24.0f * s;
-        auto plot = box.withTrimmedLeft(padL).withTrimmedRight(padR).withTrimmedTop(padT).withTrimmedBottom(padB);
+        auto plot = getPlotRect();
 
         const float dbLevels[5] = { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f };
         g.setFont(juce::FontOptions(juce::jlimit(8.5f, 13.0f, 10.0f * s), juce::Font::bold));
@@ -322,12 +461,21 @@ private:
                        juce::Justification::centred);
         }
 
+        const juce::String* freqIds[9] = {
+            &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+            &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+            &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+        };
+
         GraphicEqEngine::Params eqP;
         eqP.enabled = isOn;
         eqP.hpfHz = (float)hpfSlider.getValue();
         eqP.lpfHz = (float)lpfSlider.getValue();
         for (int b = 0; b < 9; ++b)
+        {
             eqP.gainsDb[(size_t)b] = (float)bandSliders[b].getValue();
+            eqP.freqsHz[(size_t)b] = apvts.getRawParameterValue(*freqIds[b])->load();
+        }
 
         juce::Path curvePath;
         juce::Path areaPath;
@@ -372,17 +520,19 @@ private:
 
         for (int b = 0; b < 9; ++b)
         {
-            const float f0 = GraphicEqEngine::bandFreqs[b];
+            const float f0 = eqP.freqsHz[(size_t)b];
             const float normX = (std::log10(f0) - minLog) / (maxLog - minLog);
             const float db = GraphicEqEngine::computeMagnitudeDb(f0, eqP);
             const float normY = (12.0f - juce::jlimit(-14.0f, 13.5f, db)) / 24.0f;
             const float px = plot.getX() + normX * plot.getWidth();
             const float py = juce::jlimit(plot.getY(), plot.getBottom(), plot.getY() + normY * plot.getHeight());
+            const bool isDragged = (b == draggedNode);
 
-            g.setColour(curveCol.withAlpha(0.35f));
-            g.fillEllipse(px - 6.0f * s, py - 6.0f * s, 12.0f * s, 12.0f * s);
+            g.setColour(isDragged ? juce::Colour(0xff38bdf8).withAlpha(0.55f) : curveCol.withAlpha(0.38f));
+            g.fillEllipse(px - (isDragged ? 8.5f : 6.5f) * s, py - (isDragged ? 8.5f : 6.5f) * s,
+                          (isDragged ? 17.0f : 13.0f) * s, (isDragged ? 17.0f : 13.0f) * s);
             g.setColour(juce::Colours::white);
-            g.fillEllipse(px - 3.0f * s, py - 3.0f * s, 6.0f * s, 6.0f * s);
+            g.fillEllipse(px - 3.2f * s, py - 3.2f * s, 6.4f * s, 6.4f * s);
         }
     }
 
@@ -400,37 +550,34 @@ private:
         if (!hoverCallback)
             return;
 
-        auto bind = [this](juce::Component& c, const juce::String& desc)
+        auto bindSlider = [this](juce::Slider& s, const juce::String& desc)
         {
-            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc);
+            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc, &s);
+            s.addMouseListener(b.get(), true);
+            hoverBinders.push_back(std::move(b));
+        };
+
+        auto bindComp = [this](juce::Component& c, const juce::String& desc)
+        {
+            auto b = std::make_unique<HoverHelpBinder>(hoverCallback, desc, nullptr);
             c.addMouseListener(b.get(), true);
             hoverBinders.push_back(std::move(b));
         };
 
-        bind(hpfSlider,    "HPF (High-Pass Filter): Recorta frecuencias subgraves por debajo del punto elegido.");
-        bind(lpfSlider,    "LPF (Low-Pass Filter): Suaviza agudos extremos y fizz por encima de la frecuencia elegida.");
-        bind(powerBtn,     "POWER: Activa o desactiva el modulo de ecualizador grafico de 9 bandas.");
-        bind(autoMatchBtn, "AUTO-MATCH: Calcula y aplica una curva equilibrada de guitarra en mezcla a partir del audio actual.");
-        bind(flatBtn,      "FLAT: Devuelve todas las bandas a 0.0 dB y deja HPF/LPF en OFF.");
+        bindSlider(hpfSlider,  "HPF (High-Pass Filter): Recorta frecuencias subgraves por debajo del punto elegido.");
+        bindSlider(lpfSlider,  "LPF (Low-Pass Filter): Suaviza agudos extremos y fizz por encima de la frecuencia elegida.");
+        bindComp(powerBtn,     "POWER: Activa o desactiva el modulo de ecualizador grafico de 9 bandas.");
+        bindComp(autoMatchBtn, "AUTO-MATCH: Calcula y aplica una curva equilibrada de guitarra en mezcla a partir del audio actual.");
+        bindComp(flatBtn,      "FLAT: Devuelve todas las bandas a 0.0 dB y sus frecuencias por defecto.");
 
-        const char* bandTips[9] = {
-            "75 Hz: Subgraves y cuerpo profundo de la guitarra o bajo.",
-            "150 Hz: Calidez y peso en palm-mutes y acordes graves.",
-            "250 Hz: Zona de cuerpo; recortar limpia el sonido encajonado.",
-            "400 Hz: Medios-graves; controla la densidad y el barro.",
-            "800 Hz: Medios centrales; define el caracter vocal y ataque.",
-            "1.5 kHz: Presencia media; ayuda a cortar en la mezcla.",
-            "4.5 kHz: Filo y agresividad en distorsiones y ataque de pua.",
-            "8 kHz: Brillo y definicion superior.",
-            "12 kHz: Aire y chispa extrema en agudos."
-        };
         for (int i = 0; i < 9; ++i)
-            bind(bandSliders[i], bandTips[i]);
+            bindSlider(bandSliders[i], "Banda EQ " + juce::String(i + 1) + ": Arrastra el fader o mueve el nodo en la curva (arriba/abajo dB, izquierda/derecha Hz).");
     }
 
     juce::AudioProcessorValueTreeState& apvts;
     std::function<void(const juce::String&)> hoverCallback;
     std::vector<std::unique_ptr<HoverHelpBinder>> hoverBinders;
+    int draggedNode = -1;
 
     juce::Slider hpfSlider, lpfSlider;
     juce::Label hpfHeaderLabel, lpfHeaderLabel;

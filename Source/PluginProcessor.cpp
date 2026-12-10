@@ -27,11 +27,14 @@ RioaudioProcessor::RioaudioProcessor()
         irFolder.createDirectory();
     }
 
+    factoryIrFolder = findBundledFactoryIRsFolder();
+
     presetsFolder = docsDir.getChildFile("Rioaudio_Presets");
     presetsFolder.createDirectory();
     ensureFactoryPresetsInstalled();
 
     rescanIRFolder();
+    ensureDefaultIRLoaded();
 }
 
 void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -52,6 +55,8 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     irLoader.prepare(spec);
     eqEngine.prepare(spec);
     postFxEngine.prepare(spec);
+
+    ensureDefaultIRLoaded();
 }
 
 void RioaudioProcessor::releaseResources()
@@ -159,39 +164,63 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         analyzePitch(buffer.getReadPointer(0), numSamples);
     }
 
-    // 1. Pre-Effects + Gate
-    PreEffectsEngine::Params preParams;
-    preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
-    preParams.gateThreshDb  = apvts.getRawParameterValue(ParamIDs::gateThreshold)->load();
-    preParams.gateReleaseMs = apvts.getRawParameterValue(ParamIDs::gateRelease)->load();
+    // Global Bypass
+    if (apvts.getRawParameterValue(ParamIDs::globalBypass)->load() > 0.5f)
+    {
+        float peakOut = buffer.getMagnitude(0, 0, numSamples);
+        if (numChannels > 1)
+            peakOut = juce::jmax(peakOut, buffer.getMagnitude(1, 0, numSamples));
+        float prevOut = outputLevel.load(std::memory_order_relaxed);
+        outputLevel.store(peakOut > prevOut ? peakOut : prevOut * 0.88f, std::memory_order_relaxed);
+        return;
+    }
 
-    preParams.compOn        = apvts.getRawParameterValue(ParamIDs::compEnabled)->load() > 0.5f;
-    preParams.compAmount    = apvts.getRawParameterValue(ParamIDs::compAmount)->load();
-    preParams.compLevel     = apvts.getRawParameterValue(ParamIDs::compLevel)->load();
-    preParams.compSnappy    = apvts.getRawParameterValue(ParamIDs::compSnappy)->load() > 0.5f;
-    preParams.compAttackMs  = apvts.getRawParameterValue(ParamIDs::compAttack)->load();
-    preParams.compReleaseMs = apvts.getRawParameterValue(ParamIDs::compRelease)->load();
-    preParams.compMixPct    = apvts.getRawParameterValue(ParamIDs::compMix)->load();
+    // 1. Pre-Effects + Gate (respetando preFxBypass)
+    const bool preBypassed = apvts.getRawParameterValue(ParamIDs::preFxBypass)->load() > 0.5f;
+    if (!preBypassed)
+    {
+        PreEffectsEngine::Params preParams;
+        preParams.gateOn        = apvts.getRawParameterValue(ParamIDs::gateEnabled)->load() > 0.5f;
+        preParams.gateThreshDb  = apvts.getRawParameterValue(ParamIDs::gateThreshold)->load();
+        preParams.gateReleaseMs = apvts.getRawParameterValue(ParamIDs::gateRelease)->load();
 
-    preParams.tsOn          = apvts.getRawParameterValue(ParamIDs::tsEnabled)->load() > 0.5f;
-    preParams.tsDrive       = apvts.getRawParameterValue(ParamIDs::tsDrive)->load();
-    preParams.tsTone        = apvts.getRawParameterValue(ParamIDs::tsTone)->load();
-    preParams.tsLevel       = apvts.getRawParameterValue(ParamIDs::tsLevel)->load();
+        preParams.compOn        = apvts.getRawParameterValue(ParamIDs::compEnabled)->load() > 0.5f;
+        preParams.compAmount    = apvts.getRawParameterValue(ParamIDs::compAmount)->load();
+        preParams.compLevel     = apvts.getRawParameterValue(ParamIDs::compLevel)->load();
+        preParams.compSnappy    = apvts.getRawParameterValue(ParamIDs::compSnappy)->load() > 0.5f;
+        preParams.compAttackMs  = apvts.getRawParameterValue(ParamIDs::compAttack)->load();
+        preParams.compReleaseMs = apvts.getRawParameterValue(ParamIDs::compRelease)->load();
+        preParams.compMixPct    = apvts.getRawParameterValue(ParamIDs::compMix)->load();
 
-    preParams.precOn        = apvts.getRawParameterValue(ParamIDs::precEnabled)->load() > 0.5f;
-    preParams.precDrive     = apvts.getRawParameterValue(ParamIDs::precDrive)->load();
-    preParams.precBright    = apvts.getRawParameterValue(ParamIDs::precBright)->load();
-    preParams.precVolume    = apvts.getRawParameterValue(ParamIDs::precVolume)->load();
-    preParams.precAttack    = (int)apvts.getRawParameterValue(ParamIDs::precAttack)->load();
-    preParams.precMid       = apvts.getRawParameterValue(ParamIDs::precMid)->load();
+        preParams.tsOn          = apvts.getRawParameterValue(ParamIDs::tsEnabled)->load() > 0.5f;
+        preParams.tsDrive       = apvts.getRawParameterValue(ParamIDs::tsDrive)->load();
+        preParams.tsTone        = apvts.getRawParameterValue(ParamIDs::tsTone)->load();
+        preParams.tsLevel       = apvts.getRawParameterValue(ParamIDs::tsLevel)->load();
 
-    preParams.klonOn        = apvts.getRawParameterValue(ParamIDs::klonEnabled)->load() > 0.5f;
-    preParams.klonGain      = apvts.getRawParameterValue(ParamIDs::klonGain)->load();
-    preParams.klonTreble    = apvts.getRawParameterValue(ParamIDs::klonTreble)->load();
-    preParams.klonOutput    = apvts.getRawParameterValue(ParamIDs::klonOutput)->load();
-    preParams.klonBass      = apvts.getRawParameterValue(ParamIDs::klonBass)->load();
+        preParams.precOn        = apvts.getRawParameterValue(ParamIDs::precEnabled)->load() > 0.5f;
+        preParams.precDrive     = apvts.getRawParameterValue(ParamIDs::precDrive)->load();
+        preParams.precBright    = apvts.getRawParameterValue(ParamIDs::precBright)->load();
+        preParams.precVolume    = apvts.getRawParameterValue(ParamIDs::precVolume)->load();
+        preParams.precAttack    = (int)apvts.getRawParameterValue(ParamIDs::precAttack)->load();
+        preParams.precMid       = apvts.getRawParameterValue(ParamIDs::precMid)->load();
 
-    preFxEngine.process(buffer, preParams);
+        preParams.klonOn        = apvts.getRawParameterValue(ParamIDs::klonEnabled)->load() > 0.5f;
+        preParams.klonGain      = apvts.getRawParameterValue(ParamIDs::klonGain)->load();
+        preParams.klonTreble    = apvts.getRawParameterValue(ParamIDs::klonTreble)->load();
+        preParams.klonOutput    = apvts.getRawParameterValue(ParamIDs::klonOutput)->load();
+        preParams.klonBass      = apvts.getRawParameterValue(ParamIDs::klonBass)->load();
+
+        preFxEngine.process(buffer, preParams);
+    }
+
+    // Nivel justo antes de entrar al ampli para indicador de Gain/Clip suave
+    {
+        float peakPreAmp = buffer.getMagnitude(0, 0, numSamples);
+        if (numChannels > 1)
+            peakPreAmp = juce::jmax(peakPreAmp, buffer.getMagnitude(1, 0, numSamples));
+        float prevPre = preAmpLevel.load(std::memory_order_relaxed);
+        preAmpLevel.store(peakPreAmp > prevPre ? peakPreAmp : prevPre * 0.85f, std::memory_order_relaxed);
+    }
 
     // 2. Amplificador
     const int osChoice = (int)apvts.getRawParameterValue(ParamIDs::oversampleMode)->load();
@@ -215,7 +244,8 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     ampEngine.process(buffer, ampParams);
 
-    // 3. Dual IR Loader
+    // 3. Dual IR Loader (respetando irBypass)
+    const bool cabBypassed = apvts.getRawParameterValue(ParamIDs::irBypass)->load() > 0.5f;
     DualIRLoader::SlotParams irParamsA;
     irParamsA.enabled     = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
     irParamsA.solo        = apvts.getRawParameterValue(ParamIDs::irASolo)->load() > 0.5f;
@@ -236,9 +266,9 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     irParamsB.alignMs     = apvts.getRawParameterValue(ParamIDs::irBAlignMs)->load();
     irParamsB.invertPhase = apvts.getRawParameterValue(ParamIDs::irBPhase)->load() > 0.5f;
 
-    irLoader.process(buffer, irParamsA, irParamsB);
+    irLoader.process(buffer, irParamsA, irParamsB, cabBypassed);
 
-    // 4. EQ Gráfico de 9 Bandas + HPF/LPF
+    // 4. EQ Gráfico de 9 Bandas + HPF/LPF + Frecuencias ajustables
     GraphicEqEngine::Params eqParams;
     eqParams.enabled = apvts.getRawParameterValue(ParamIDs::eqEnabled)->load() > 0.5f;
     eqParams.hpfHz   = apvts.getRawParameterValue(ParamIDs::eqHpfFreq)->load();
@@ -248,12 +278,21 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         &ParamIDs::eqBand3, &ParamIDs::eqBand4, &ParamIDs::eqBand5,
         &ParamIDs::eqBand6, &ParamIDs::eqBand7, &ParamIDs::eqBand8
     };
+    const juce::String* eqFreqIds[9] = {
+        &ParamIDs::eqFreq0, &ParamIDs::eqFreq1, &ParamIDs::eqFreq2,
+        &ParamIDs::eqFreq3, &ParamIDs::eqFreq4, &ParamIDs::eqFreq5,
+        &ParamIDs::eqFreq6, &ParamIDs::eqFreq7, &ParamIDs::eqFreq8
+    };
     for (int b = 0; b < 9; ++b)
+    {
         eqParams.gainsDb[(size_t)b] = apvts.getRawParameterValue(*eqBandIds[b])->load();
+        eqParams.freqsHz[(size_t)b] = apvts.getRawParameterValue(*eqFreqIds[b])->load();
+    }
 
     eqEngine.process(buffer, eqParams);
 
-    // 5. Post FX (Delay -> Reverb -> Chorus) + Doubler Stereo
+    // 5. Post FX (Delay -> Reverb -> Chorus) + Doubler Stereo (respetando postFxBypass)
+    const bool postBypassed = apvts.getRawParameterValue(ParamIDs::postFxBypass)->load() > 0.5f;
     PostEffectsEngine::Params postParams;
 
     double hostBpm = 120.0;
@@ -265,7 +304,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     }
     postParams.hostBpm = hostBpm;
 
-    postParams.delayOn       = apvts.getRawParameterValue(ParamIDs::delayEnabled)->load() > 0.5f;
+    postParams.delayOn       = !postBypassed && (apvts.getRawParameterValue(ParamIDs::delayEnabled)->load() > 0.5f);
     postParams.delayMode     = (int)apvts.getRawParameterValue(ParamIDs::delayMode)->load();
     postParams.delaySync     = apvts.getRawParameterValue(ParamIDs::delaySync)->load() > 0.5f;
     postParams.delayTimeMs   = apvts.getRawParameterValue(ParamIDs::delayTimeMs)->load();
@@ -277,7 +316,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.delayPingPong = apvts.getRawParameterValue(ParamIDs::delayPingPong)->load() > 0.5f;
     postParams.delayDucking  = apvts.getRawParameterValue(ParamIDs::delayDucking)->load();
 
-    postParams.reverbOn         = apvts.getRawParameterValue(ParamIDs::reverbEnabled)->load() > 0.5f;
+    postParams.reverbOn         = !postBypassed && (apvts.getRawParameterValue(ParamIDs::reverbEnabled)->load() > 0.5f);
     postParams.reverbType       = (int)apvts.getRawParameterValue(ParamIDs::reverbType)->load();
     postParams.reverbDecay      = apvts.getRawParameterValue(ParamIDs::reverbDecay)->load();
     postParams.reverbPreDelayMs = apvts.getRawParameterValue(ParamIDs::reverbPreDelay)->load();
@@ -286,7 +325,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.reverbMix        = apvts.getRawParameterValue(ParamIDs::reverbMix)->load();
     postParams.reverbShimmer    = apvts.getRawParameterValue(ParamIDs::reverbShimmer)->load();
 
-    postParams.chorusOn    = apvts.getRawParameterValue(ParamIDs::chorusEnabled)->load() > 0.5f;
+    postParams.chorusOn    = !postBypassed && (apvts.getRawParameterValue(ParamIDs::chorusEnabled)->load() > 0.5f);
     postParams.chorusMode  = (int)apvts.getRawParameterValue(ParamIDs::chorusMode)->load();
     postParams.chorusRate  = apvts.getRawParameterValue(ParamIDs::chorusRate)->load();
     postParams.chorusDepth = apvts.getRawParameterValue(ParamIDs::chorusDepth)->load();
@@ -296,7 +335,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     postParams.doublerOn       = apvts.getRawParameterValue(ParamIDs::doublerEnabled)->load() > 0.5f;
     postParams.doublerSpreadMs = apvts.getRawParameterValue(ParamIDs::doublerSpread)->load();
-    postParams.limiterOn       = false; // Se aplica justo tras Output Gain
+    postParams.limiterOn       = false;
     postFxEngine.process(buffer, postParams);
 
     // 6. Output Gain + Limitador de Seguridad
@@ -321,7 +360,6 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         outputLevel.store(peakOut > prevOut ? peakOut : prevOut * 0.88f, std::memory_order_relaxed);
     }
 }
-
 
 void RioaudioProcessor::applyAutoMatchEq()
 {
@@ -349,13 +387,55 @@ void RioaudioProcessor::setIRFolder(const juce::File& folder)
     }
 }
 
+juce::File RioaudioProcessor::findBundledFactoryIRsFolder() const
+{
+    auto exeFile = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    juce::File searchDir = exeFile.getParentDirectory();
+
+    for (int up = 0; up < 7 && searchDir.isDirectory(); ++up)
+    {
+        juce::File candidate = searchDir.getChildFile("Resources").getChildFile("FactoryIRs");
+        if (candidate.isDirectory())
+            return candidate;
+
+        juce::File direct = searchDir.getChildFile("FactoryIRs");
+        if (direct.isDirectory())
+            return direct;
+
+        searchDir = searchDir.getParentDirectory();
+    }
+    return {};
+}
+
 void RioaudioProcessor::rescanIRFolder()
 {
     availableIRFiles.clear();
+
+    // 1. IRs de serie (Resources/FactoryIRs)
+    factoryIrFolder = findBundledFactoryIRsFolder();
+    if (factoryIrFolder.isDirectory())
+    {
+        auto factoryFiles = factoryIrFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
+        factoryFiles.sort();
+        for (const auto& f : factoryFiles)
+            availableIRFiles.addIfNotAlreadyThere(f);
+    }
+
+    // 2. IRs de usuario (Documents/Rioaudio_IRs o carpeta elegida)
     if (irFolder.isDirectory())
     {
-        availableIRFiles = irFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
-        availableIRFiles.sort();
+        auto userFiles = irFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
+        userFiles.sort();
+        for (const auto& f : userFiles)
+            availableIRFiles.addIfNotAlreadyThere(f);
+    }
+}
+
+void RioaudioProcessor::ensureDefaultIRLoaded()
+{
+    if (!irLoader.isLoadedA() && availableIRFiles.size() > 0)
+    {
+        loadIRSlotA(availableIRFiles.getFirst());
     }
 }
 
@@ -400,7 +480,6 @@ void RioaudioProcessor::ensureFactoryPresetsInstalled()
         }
     }
 
-    // Asegurar que existan las subcarpetas de estilos aunque se ejecute el binario aislado
     const char* folders[] = { "Cleans", "Crunch", "Rock", "Metal", "Bass" };
     for (auto* folderName : folders)
         presetsFolder.getChildFile(folderName).createDirectory();
@@ -447,6 +526,7 @@ void RioaudioProcessor::loadPresetFromFile(const juce::File& file)
             juce::File fileA(tree.getProperty("irPathA").toString());
             juce::File fileB(tree.getProperty("irPathB").toString());
             if (fileA.existsAsFile()) loadIRSlotA(fileA);
+            else ensureDefaultIRLoaded();
             if (fileB.existsAsFile()) loadIRSlotB(fileB);
             currentPresetName = file.getFileNameWithoutExtension();
         }
@@ -500,6 +580,7 @@ void RioaudioProcessor::setStateInformation(const void* data, int sizeInBytes)
         juce::File fileA(tree.getProperty("irPathA").toString());
         juce::File fileB(tree.getProperty("irPathB").toString());
         if (fileA.existsAsFile()) loadIRSlotA(fileA);
+        else ensureDefaultIRLoaded();
         if (fileB.existsAsFile()) loadIRSlotB(fileB);
     }
 }

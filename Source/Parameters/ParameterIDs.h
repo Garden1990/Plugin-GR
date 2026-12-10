@@ -11,6 +11,12 @@ namespace ParamIDs
     inline const juce::String gateEnabled    { "gateEnabled" };
     inline const juce::String gateThreshold  { "gateThreshold" };
     inline const juce::String gateRelease    { "gateRelease" };
+    inline const juce::String globalBypass   { "globalBypass" };   // Bypass global del plugin
+
+    // Bypasses de bloque completos (doble clic en pestanas superiores)
+    inline const juce::String preFxBypass    { "preFxBypass" };
+    inline const juce::String irBypass       { "irBypass" };
+    inline const juce::String postFxBypass   { "postFxBypass" };
 
     // Pre-Pedal 1: Compressor
     inline const juce::String compEnabled    { "compEnabled" };
@@ -76,7 +82,7 @@ namespace ParamIDs
     inline const juce::String irBAlignMs     { "irBAlignMs" };
     inline const juce::String irBPhase       { "irBPhase" };
 
-    // EQ Gráfico (HP, LP y 9 Bandas)
+    // EQ Gráfico (HP, LP, 9 Bandas de ganancia + 9 Frecuencias de banda)
     inline const juce::String eqEnabled      { "eqEnabled" };
     inline const juce::String eqHpfFreq      { "eqHpfFreq" };
     inline const juce::String eqLpfFreq      { "eqLpfFreq" };
@@ -89,6 +95,15 @@ namespace ParamIDs
     inline const juce::String eqBand6        { "eqBand6" };
     inline const juce::String eqBand7        { "eqBand7" };
     inline const juce::String eqBand8        { "eqBand8" };
+    inline const juce::String eqFreq0        { "eqFreq0" };
+    inline const juce::String eqFreq1        { "eqFreq1" };
+    inline const juce::String eqFreq2        { "eqFreq2" };
+    inline const juce::String eqFreq3        { "eqFreq3" };
+    inline const juce::String eqFreq4        { "eqFreq4" };
+    inline const juce::String eqFreq5        { "eqFreq5" };
+    inline const juce::String eqFreq6        { "eqFreq6" };
+    inline const juce::String eqFreq7        { "eqFreq7" };
+    inline const juce::String eqFreq8        { "eqFreq8" };
     inline const juce::String eqAutoMatch    { "eqAutoMatch" };
 
     // Post-Pedal 1: Delay (Space Echo / Tape & Ping-Pong)
@@ -123,8 +138,8 @@ namespace ParamIDs
     inline const juce::String chorusMix      { "chorusMix" };
     inline const juce::String chorusWidth    { "chorusWidth" };
 
-    // Doubler (en barra superior estilo Neural)
+    // Doubler & Limiter
     inline const juce::String doublerEnabled { "doublerEnabled" };
-    inline const juce::String doublerSpread  { "doublerSpread" }; // ms de apertura estereo (1..25 ms)
-    inline const juce::String limiterEnabled { "limiterEnabled" }; // Limitador suave de salida
+    inline const juce::String doublerSpread  { "doublerSpread" };
+    inline const juce::String limiterEnabled { "limiterEnabled" };
 }

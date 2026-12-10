@@ -7,7 +7,7 @@ class GraphicEqEngine
 {
 public:
     static constexpr int numBands = 9;
-    static constexpr float bandFreqs[numBands] = {
+    static constexpr float defaultBandFreqs[numBands] = {
         75.0f, 150.0f, 250.0f, 400.0f, 800.0f, 1500.0f, 4500.0f, 8000.0f, 12000.0f
     };
 
@@ -17,6 +17,7 @@ public:
         float hpfHz = 20.0f;
         float lpfHz = 20000.0f;
         std::array<float, numBands> gainsDb { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        std::array<float, numBands> freqsHz { 75.0f, 150.0f, 250.0f, 400.0f, 800.0f, 1500.0f, 4500.0f, 8000.0f, 12000.0f };
     };
 
     void prepare(const juce::dsp::ProcessSpec& spec)
@@ -98,7 +99,7 @@ public:
             if (std::abs(gDb) < 0.01f)
                 continue;
 
-            const float f0 = bandFreqs[b];
+            const float f0 = juce::jlimit(25.0f, 19000.0f, p.freqsHz[b]);
             const float logDist = std::log2(freq / f0);
             const float bw = 1.0f / Q;
             const float bell = std::exp(-(logDist * logDist) / (bw * bw * 0.68f));
@@ -108,7 +109,6 @@ public:
         return juce::jlimit(-24.0f, 18.0f, totalDb);
     }
 
-    // Calcula sugerencia de curvas de balance de guitarra en mezcla moderna
     static std::array<float, numBands> computeGuitarBalanceCurve(const juce::AudioBuffer<float>& buffer, double sr)
     {
         std::array<float, numBands> out { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
@@ -121,7 +121,7 @@ public:
         for (int b = 0; b < numBands; ++b)
         {
             juce::dsp::IIR::Filter<float> bp;
-            auto coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(sr, bandFreqs[b], 1.8f);
+            auto coeffs = juce::dsp::IIR::Coefficients<float>::makeBandPass(sr, defaultBandFreqs[b], 1.8f);
             *bp.coefficients = *coeffs;
             double acc = 0.0;
             for (int ch = 0; ch < chCount; ++ch)
@@ -136,7 +136,6 @@ public:
             bandEnergy[b] = (float)(acc / (double)juce::jmax(1, (numSamples / 2) * chCount));
         }
 
-        // Normaliza contra medios (800 Hz - 1.5 kHz) y aplica recorte de barro (250-400 Hz) + presencia (1.5-4.5 kHz)
         const float refMid = juce::jmax(1e-9f, 0.5f * (bandEnergy[4] + bandEnergy[5]));
         const float targetRatios[numBands] = { 0.65f, 0.85f, 0.55f, 0.60f, 1.05f, 1.15f, 1.10f, 0.85f, 0.65f };
 
@@ -167,7 +166,7 @@ private:
 
         for (int b = 0; b < numBands; ++b)
         {
-            const float safeFreq = juce::jlimit(20.0f, maxNyquist, bandFreqs[b]);
+            const float safeFreq = juce::jlimit(20.0f, maxNyquist, p.freqsHz[b]);
             const float gainLin = juce::Decibels::decibelsToGain(juce::jlimit(-12.0f, 12.0f, p.gainsDb[b]));
             auto bandC = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, safeFreq, 1.45f, gainLin);
             for (int ch = 0; ch < 2; ++ch)
