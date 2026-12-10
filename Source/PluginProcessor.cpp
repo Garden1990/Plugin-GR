@@ -35,7 +35,7 @@ RioaudioProcessor::RioaudioProcessor()
     ensureFactoryPresetsInstalled();
 
     rescanIRFolder();
-    // ensureDefaultIRLoaded(); // desactivado en prueba de arranque
+    ensureDefaultIRLoaded();
 }
 
 void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -60,7 +60,7 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     eqEngine.prepare(spec);
     postFxEngine.prepare(spec);
 
-    // ensureDefaultIRLoaded(); // desactivado en prueba de arranque
+    ensureDefaultIRLoaded();
 }
 
 void RioaudioProcessor::releaseResources()
@@ -98,15 +98,19 @@ void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
     }
 
     const int minLag = juce::jmax(16, (int)(currentSampleRate / 1100.0));
-    const int maxLag = juce::jmin(bufSize / 2 - 1, (int)(currentSampleRate / 55.0));
-    if (maxLag <= minLag)
+    const int maxLag = juce::jmin(bufSize / 3, (int)(currentSampleRate / 55.0));
+    if (maxLag <= minLag || maxLag >= bufSize - 2)
         return;
 
-    const int window = juce::jmin(bufSize / 2, maxLag * 2);
+    const int window = juce::jmin(bufSize / 3, maxLag * 2);
+    if (window <= maxLag + 4)
+        return;
     double energy = 0.0;
     for (int i = 0; i < window; ++i)
     {
-        double v = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
+        int idxV = (pitchWritePos - window + i) % bufSize;
+        if (idxV < 0) idxV += bufSize;
+        double v = pitchRingBuffer[(size_t)idxV];
         energy += v * v;
     }
 
@@ -127,8 +131,12 @@ void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
         double eB = 0.0;
         for (int i = 0; i < window; i += 2)
         {
-            double a = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
-            double b = pitchRingBuffer[(size_t)((pitchWritePos - window + i - lag + bufSize) % bufSize)];
+            int idxA = (pitchWritePos - window + i) % bufSize;
+            if (idxA < 0) idxA += bufSize;
+            int idxB = (pitchWritePos - window + i - lag) % bufSize;
+            if (idxB < 0) idxB += bufSize;
+            double a = pitchRingBuffer[(size_t)idxA];
+            double b = pitchRingBuffer[(size_t)idxB];
             corr += a * b;
             eB += b * b;
         }
