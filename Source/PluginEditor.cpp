@@ -324,9 +324,9 @@ bool RioaudioEditor::keyPressed(const juce::KeyPress& key)
 {
     if (key.getModifiers().isCommandDown())
     {
-        const auto ch = juce::CharacterPointer_UTF8(key.getTextCharacter() ? &key.getTextCharacter() : " ");
-        juce::ignoreUnused(ch);
-        if (key.getKeyCode() == 'Z' || key.getKeyCode() == 'z')
+        const int kc = key.getKeyCode();
+        const auto tChar = key.getTextCharacter();
+        if (kc == 'Z' || kc == 'z' || tChar == 'z' || tChar == 'Z')
         {
             if (key.getModifiers().isShiftDown())
                 performRedo();
@@ -334,7 +334,7 @@ bool RioaudioEditor::keyPressed(const juce::KeyPress& key)
                 performUndo();
             return true;
         }
-        if (key.getKeyCode() == 'Y' || key.getKeyCode() == 'y')
+        if (kc == 'Y' || kc == 'y' || tChar == 'y' || tChar == 'Y')
         {
             performRedo();
             return true;
