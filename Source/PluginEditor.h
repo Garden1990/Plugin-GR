@@ -19,6 +19,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
 
 private:
     void timerCallback() override;
@@ -47,7 +48,7 @@ private:
     static constexpr int baseWidth  = 1100;
     static constexpr int baseHeight = 680;
 
-    // Fila 1: 5 pestanas con simbolos (clic = vista, doble clic = bypass) + A/B/A->B + Undo/Redo + BYPASS + OS
+    // Fila 1: 5 pestanas con simbolos (clic = vista, doble clic = bypass) + A/B/A>B + Undo/Redo + BYPASS + OS
     ModuleTabButton tabButtons[5] {
         ModuleTabButton(ModuleTabButton::IconPreFx,  "PRE FX"),
         ModuleTabButton(ModuleTabButton::IconAmps,   "AMPS"),
@@ -69,6 +70,7 @@ private:
     std::vector<juce::ValueTree> undoStack;
     std::vector<juce::ValueTree> redoStack;
     bool applyingHistory = false;
+    juce::uint32 lastSnapshotMs = 0;
 
     juce::Label osLabel;
     juce::ComboBox osCombo;

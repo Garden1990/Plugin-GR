@@ -17,18 +17,18 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::inputStereo, "Input Mode", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::oversampleMode, "Oversampling",
         juce::StringArray{ "2x", "4x", "8x" }, 0));
-    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::gateEnabled, "Gate On", true));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::gateEnabled, "Gate On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::gateThreshold, "Gate Thresh",
         juce::NormalisableRange<float>(-90.0f, -10.0f, 0.5f), -65.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::gateRelease, "Gate Release",
         juce::NormalisableRange<float>(10.0f, 500.0f, 1.0f), 80.0f));
 
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::globalBypass, "Global Bypass", false));
-    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::preFxBypass,  "Pre FX Bypass", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::preFxBypass,  "Pre FX Bypass", true));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBypass,     "Cab/IR Bypass", false));
-    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::postFxBypass, "Post FX Bypass", false));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::postFxBypass, "Post FX Bypass", true));
 
-    // Pre-Pedals
+    // Pre-Pedals (apagados por defecto)
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::compEnabled, "Comp On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::compAmount, "Comp", tenRange, 4.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::compLevel, "Comp Level", tenRange, 5.0f));
@@ -58,7 +58,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonOutput, "Klon Output", tenRange, 6.5f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::klonBass, "Klon Bass", tenRange, 5.0f));
 
-    // 9 Amplificadores + Bypass + Controles planos por defecto (5.0f)
+    // Friedman BE-100 plano (5.0) por defecto
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::ampBypass, "Amp Bypass", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::ampModel, "Amp Model",
         juce::StringArray{
@@ -84,7 +84,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra1, "Amp Extra 1", tenRange, 5.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::ampExtra2, "Amp Extra 2", tenRange, 5.0f));
 
-    // Doble Cargador IR
+    // Doble Cargador IR (IR A activo)
     auto irHpfRange   = juce::NormalisableRange<float>(20.0f, 300.0f, 1.0f, 0.5f);
     auto irLpfRange   = juce::NormalisableRange<float>(3000.0f, 20000.0f, 10.0f, 0.5f);
     auto irAlignRange = juce::NormalisableRange<float>(0.0f, 20.0f, 0.05f);
@@ -109,8 +109,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::irBAlignMs, "IR B Align", irAlignRange, 0.0f));
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::irBPhase, "IR B Phase", false));
 
-    // EQ Gráfico (0.0 dB exacto por defecto + frecuencias ajustables desde la curva)
-    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::eqEnabled, "EQ On", true));
+    // EQ Gráfico (apagado por defecto)
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::eqEnabled, "EQ On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::eqHpfFreq, "HPF",
         juce::NormalisableRange<float>(20.0f, 20000.0f, 1.0f, 0.25f), 20.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::eqLpfFreq, "LPF",
@@ -139,7 +139,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     }
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::eqAutoMatch, "EQ Auto-Match", false));
 
-    // Post-Pedal 1: Delay
+    // Post-Pedals (apagados por defecto)
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::delayEnabled, "Delay On", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::delayMode, "Delay Mode",
         juce::StringArray{ "Tape Echo", "Digital", "Analog BBD" }, 0));
@@ -155,7 +155,6 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::delayPingPong, "Delay Ping-Pong", true));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::delayDucking, "Delay Ducking", pctRange, 25.0f));
 
-    // Post-Pedal 2: Reverb
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::reverbEnabled, "Reverb On", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::reverbType, "Reverb Type",
         juce::StringArray{ "Plate", "Hall", "Room", "Ambient" }, 0));
@@ -167,7 +166,6 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbMix, "Reverb Mix", pctRange, 26.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::reverbShimmer, "Reverb Shimmer", pctRange, 0.0f));
 
-    // Post-Pedal 3: Chorus
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::chorusEnabled, "Chorus On", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(ParamIDs::chorusMode, "Chorus Mode",
         juce::StringArray{ "CE-2 Classic", "Dimension I", "Dimension II", "Tri-Chorus" }, 0));
@@ -178,7 +176,6 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::chorusMix, "Chorus Mix", pctRange, 40.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::chorusWidth, "Chorus Width", pctRange, 75.0f));
 
-    // Doubler & Limiter
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::doublerEnabled, "Doubler On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::doublerSpread, "Doubler Spread",
         juce::NormalisableRange<float>(1.0f, 25.0f, 0.1f), 6.0f));

@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
+#include <algorithm>
 
 RioaudioProcessor::RioaudioProcessor()
     : AudioProcessor(BusesProperties()
@@ -40,8 +41,11 @@ RioaudioProcessor::RioaudioProcessor()
 void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
-    pitchRingBuffer.assign((size_t)juce::jmax(2048, (int)(currentSampleRate * 0.06)), 0.0f);
+    pitchRingBuffer.assign((size_t)juce::jmax(4096, (int)(currentSampleRate * 0.09)), 0.0f);
     pitchWritePos = 0;
+    pitchMedianHist.fill(0.0f);
+    pitchMedianIdx = 0;
+
     autoMatchScratchBuffer.setSize(juce::jmax(1, getTotalNumOutputChannels()), juce::jmax(2048, samplesPerBlock * 4));
     autoMatchScratchBuffer.clear();
 
@@ -84,7 +88,7 @@ bool RioaudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
 {
     const int bufSize = (int)pitchRingBuffer.size();
-    if (bufSize < 512 || numSamples <= 0)
+    if (bufSize < 1024 || numSamples <= 0)
         return;
 
     for (int i = 0; i < numSamples; ++i)
@@ -93,46 +97,66 @@ void RioaudioProcessor::analyzePitch(const float* samples, int numSamples)
         pitchWritePos = (pitchWritePos + 1) % bufSize;
     }
 
-    const int minLag = juce::jmax(16, (int)(currentSampleRate / 1000.0));
-    const int maxLag = juce::jmin(bufSize / 2 - 1, (int)(currentSampleRate / 40.0));
+    const int minLag = juce::jmax(16, (int)(currentSampleRate / 1100.0));
+    const int maxLag = juce::jmin(bufSize / 2 - 1, (int)(currentSampleRate / 55.0));
     if (maxLag <= minLag)
         return;
 
-    const int window = maxLag;
-    float energy = 0.0f;
+    const int window = juce::jmin(bufSize / 2, maxLag * 2);
+    double energy = 0.0;
     for (int i = 0; i < window; ++i)
     {
-        float v = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
+        double v = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
         energy += v * v;
     }
 
-    if (energy < 1e-4f)
+    if (energy < 2.5e-4)
     {
         detectedPitchHz.store(0.0f, std::memory_order_relaxed);
         return;
     }
 
+    // Buscar primer pico claro de autocorrelacion normalizada para evitar saltos de octava grave
     int bestLag = -1;
-    float bestCorr = 0.0f;
+    double bestScore = 0.0;
+    double prevCorr = 0.0;
 
     for (int lag = minLag; lag <= maxLag; ++lag)
     {
-        float corr = 0.0f;
+        double corr = 0.0;
+        double eB = 0.0;
         for (int i = 0; i < window; i += 2)
         {
-            float a = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
-            float b = pitchRingBuffer[(size_t)((pitchWritePos - window + i - lag + bufSize) % bufSize)];
+            double a = pitchRingBuffer[(size_t)((pitchWritePos - window + i + bufSize) % bufSize)];
+            double b = pitchRingBuffer[(size_t)((pitchWritePos - window + i - lag + bufSize) % bufSize)];
             corr += a * b;
+            eB += b * b;
         }
-        if (corr > bestCorr)
+        const double normCorr = corr / std::sqrt(juce::jmax(1e-12, energy * eB));
+        // Ligeramente favorece frecuencias fundamentales sobre subarmonicos
+        const double score = normCorr * (1.0 - 0.08 * ((double)(lag - minLag) / (double)juce::jmax(1, maxLag - minLag)));
+
+        if (score > bestScore && normCorr > 0.55)
         {
-            bestCorr = corr;
+            bestScore = score;
             bestLag = lag;
+            // Si encontramos un pico fuerte y claro, preferimos el primero antes de caer en suboctava
+            if (normCorr > 0.84 && lag > minLag + 4 && corr < prevCorr)
+                break;
         }
+        prevCorr = corr;
     }
 
-    if (bestLag > 0 && bestCorr > energy * 0.25f)
-        detectedPitchHz.store((float)(currentSampleRate / (double)bestLag), std::memory_order_relaxed);
+    if (bestLag > 0)
+    {
+        const float rawHz = (float)(currentSampleRate / (double)bestLag);
+        pitchMedianHist[(size_t)pitchMedianIdx] = rawHz;
+        pitchMedianIdx = (pitchMedianIdx + 1) % (int)pitchMedianHist.size();
+
+        std::array<float, 7> sorted = pitchMedianHist;
+        std::sort(sorted.begin(), sorted.end());
+        detectedPitchHz.store(sorted[3], std::memory_order_relaxed);
+    }
 }
 
 void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -144,12 +168,9 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     if (numChannels == 0 || numSamples == 0)
         return;
 
-    // Input Mode: Mono (canal 1 a L+R) o Stereo
     const bool isStereoIn = apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
     if (!isStereoIn && numChannels >= 2)
-    {
         buffer.copyFrom(1, 0, buffer, 0, 0, numSamples);
-    }
 
     const float inGainDb = apvts.getRawParameterValue(ParamIDs::inputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(inGainDb));
@@ -164,7 +185,6 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         analyzePitch(buffer.getReadPointer(0), numSamples);
     }
 
-    // Global Bypass
     if (apvts.getRawParameterValue(ParamIDs::globalBypass)->load() > 0.5f)
     {
         float peakOut = buffer.getMagnitude(0, 0, numSamples);
@@ -175,7 +195,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         return;
     }
 
-    // 1. Pre-Effects + Gate (respetando preFxBypass)
+    // 1. Pre-Effects + Gate
     const bool preBypassed = apvts.getRawParameterValue(ParamIDs::preFxBypass)->load() > 0.5f;
     if (!preBypassed)
     {
@@ -213,7 +233,6 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
         preFxEngine.process(buffer, preParams);
     }
 
-    // Nivel justo antes de entrar al ampli para indicador de Gain/Clip suave
     {
         float peakPreAmp = buffer.getMagnitude(0, 0, numSamples);
         if (numChannels > 1)
@@ -244,7 +263,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     ampEngine.process(buffer, ampParams);
 
-    // 3. Dual IR Loader (respetando irBypass)
+    // 3. Dual IR Loader
     const bool cabBypassed = apvts.getRawParameterValue(ParamIDs::irBypass)->load() > 0.5f;
     DualIRLoader::SlotParams irParamsA;
     irParamsA.enabled     = apvts.getRawParameterValue(ParamIDs::irAEnabled)->load() > 0.5f;
@@ -268,7 +287,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     irLoader.process(buffer, irParamsA, irParamsB, cabBypassed);
 
-    // 4. EQ Gráfico de 9 Bandas + HPF/LPF + Frecuencias ajustables
+    // 4. EQ Gráfico
     GraphicEqEngine::Params eqParams;
     eqParams.enabled = apvts.getRawParameterValue(ParamIDs::eqEnabled)->load() > 0.5f;
     eqParams.hpfHz   = apvts.getRawParameterValue(ParamIDs::eqHpfFreq)->load();
@@ -291,7 +310,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     eqEngine.process(buffer, eqParams);
 
-    // 5. Post FX (Delay -> Reverb -> Chorus) + Doubler Stereo (respetando postFxBypass)
+    // 5. Post FX
     const bool postBypassed = apvts.getRawParameterValue(ParamIDs::postFxBypass)->load() > 0.5f;
     PostEffectsEngine::Params postParams;
 
@@ -338,7 +357,7 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     postParams.limiterOn       = false;
     postFxEngine.process(buffer, postParams);
 
-    // 6. Output Gain + Limitador de Seguridad
+    // 6. Output Gain + Limitador
     if (autoMatchScratchBuffer.getNumChannels() > 0 && autoMatchScratchBuffer.getNumSamples() > 0)
     {
         const int copyN = juce::jmin(numSamples, autoMatchScratchBuffer.getNumSamples());
@@ -417,12 +436,14 @@ void RioaudioProcessor::rescanIRFolder()
         auto factoryFiles = factoryIrFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
         factoryFiles.sort();
 
-        // Si el usuario no ha elegido una carpeta externa distinta y su carpeta Rioaudio_IRs esta vacia, copiar IRs de serie ahi para Standalone
+        // Sincronizar subcarpetas en irFolder si esta vacia
         if (irFolder.isDirectory() && irFolder.findChildFiles(juce::File::findFiles, true, "*.wav").isEmpty())
         {
             for (const auto& src : factoryFiles)
             {
-                auto dst = irFolder.getChildFile(src.getFileName());
+                juce::String rel = src.getRelativePathFrom(factoryIrFolder);
+                auto dst = irFolder.getChildFile(rel);
+                dst.getParentDirectory().createDirectory();
                 if (!dst.existsAsFile())
                     src.copyFileTo(dst);
             }
@@ -444,9 +465,7 @@ void RioaudioProcessor::rescanIRFolder()
 void RioaudioProcessor::ensureDefaultIRLoaded()
 {
     if (!irLoader.isLoadedA() && availableIRFiles.size() > 0)
-    {
         loadIRSlotA(availableIRFiles.getFirst());
-    }
 }
 
 juce::File RioaudioProcessor::findBundledPresetsFolder() const
@@ -472,7 +491,7 @@ juce::File RioaudioProcessor::findBundledPresetsFolder() const
 
 void RioaudioProcessor::ensureFactoryPresetsInstalled()
 {
-    const bool alreadyInstalled = appProperties->getBoolValue("factoryPresetsV070Installed", false);
+    const bool alreadyInstalled = appProperties->getBoolValue("factoryPresetsV130Installed", false);
     if (alreadyInstalled && presetsFolder.findChildFiles(juce::File::findFiles, true, "*.rio").size() > 0)
         return;
 
@@ -494,7 +513,7 @@ void RioaudioProcessor::ensureFactoryPresetsInstalled()
     for (auto* folderName : folders)
         presetsFolder.getChildFile(folderName).createDirectory();
 
-    appProperties->setValue("factoryPresetsV070Installed", true);
+    appProperties->setValue("factoryPresetsV130Installed", true);
     appProperties->saveIfNeeded();
 }
 
@@ -548,7 +567,7 @@ void RioaudioProcessor::deletePresetFile(const juce::File& file)
     if (file.existsAsFile())
     {
         file.deleteFile();
-        currentPresetName = "Default Crunch";
+        currentPresetName = "00 - Default Clean Rig";
     }
 }
 
