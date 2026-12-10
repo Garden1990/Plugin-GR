@@ -35,7 +35,7 @@ RioaudioProcessor::RioaudioProcessor()
     ensureFactoryPresetsInstalled();
 
     rescanIRFolder();
-    ensureDefaultIRLoaded();
+    // ensureDefaultIRLoaded(); // desactivado en prueba de arranque
 }
 
 void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -60,7 +60,7 @@ void RioaudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     eqEngine.prepare(spec);
     postFxEngine.prepare(spec);
 
-    ensureDefaultIRLoaded();
+    // ensureDefaultIRLoaded(); // desactivado en prueba de arranque
 }
 
 void RioaudioProcessor::releaseResources()

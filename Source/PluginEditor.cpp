@@ -15,7 +15,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
           [this] { tunerOverlay.setVisible(false); tunerBtn.setToggleState(false, juce::dontSendNotification); })
 {
     setLookAndFeel(&lnf);
-    setWantsKeyboardFocus(true);
+    // setWantsKeyboardFocus(true); // desactivado en prueba de arranque
 
     const juce::String bypassIds[] = {
         ParamIDs::preFxBypass, ParamIDs::ampBypass, ParamIDs::irBypass,
