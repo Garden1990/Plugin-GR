@@ -320,7 +320,6 @@ private:
     float gateGain = 1.0f;
     int gateHoldCounter = 0;
     float compEnv = 0.0f;
-        compGainReductionDb.store(0.0f, std::memory_order_relaxed);
     std::atomic<float> compGainReductionDb { 0.0f };
 
     juce::dsp::IIR::Filter<float> gateSidechainHpf[2];
