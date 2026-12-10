@@ -4,7 +4,8 @@
 #include "CustomLookAndFeel.h"
 
 class PreFxViewComponent : public juce::Component,
-                           private juce::AudioProcessorValueTreeState::Listener
+                           private juce::AudioProcessorValueTreeState::Listener,
+                           private juce::Timer
 {
 public:
     explicit PreFxViewComponent(juce::AudioProcessorValueTreeState& state,
@@ -60,7 +61,7 @@ public:
         setupKnob(tsToneSlider,  tsToneLabel,  "TONE",  juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
         setupKnob(tsLevelSlider, tsLevelLabel, "LEVEL", juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
 
-        // 4. PRECISION DRIVE (+ ATTACK knob de 6 modos con lectura del modo activo)
+        // 4. PRECISION DRIVE (+ ATTACK knob con nombre del modo destacado)
         setupKnob(precDriveSlider,  precDriveLabel,  "DRIVE",  juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precBrightSlider, precBrightLabel, "BRIGHT", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precVolSlider,    precVolLabel,    "VOLUME", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
@@ -70,7 +71,7 @@ public:
         precAttackKnob.getProperties().set("discreteSteps", 6);
         precAttackKnob.textFromValueFunction = [](double val)
         {
-            static const char* modes[6] = { "1 Full", "2 Tight", "3 Mid", "4 Djent", "5 Razor", "6 Blade" };
+            static const char* modes[6] = { "Full", "Tight", "Mid", "Djent", "Razor", "Blade" };
             int idx = juce::jlimit(0, 5, juce::roundToInt(val));
             return juce::String(modes[idx]);
         };
@@ -118,10 +119,12 @@ public:
 
         updatePrecisionAttackReadout();
         installHoverHelp();
+        startTimerHz(25);
     }
 
     ~PreFxViewComponent() override
     {
+        stopTimer();
         const juce::String ids[] = {
             ParamIDs::gateEnabled, ParamIDs::compEnabled, ParamIDs::tsEnabled,
             ParamIDs::precEnabled, ParamIDs::klonEnabled, ParamIDs::preFxBypass,
@@ -131,16 +134,40 @@ public:
             apvts.removeParameterListener(id, this);
     }
 
+    void setCompressorGainReductionDb(float grDb)
+    {
+        const float clamped = juce::jlimit(0.0f, 18.0f, grDb);
+        if (std::abs(clamped - compGrDb) > 0.1f)
+        {
+            compGrDb = clamped;
+            if (isVisible())
+                repaint(compMeterRect.toNearestInt().expanded(4));
+        }
+    }
+
     juce::String getPrecisionAttackModeName() const
     {
-        static const char* modes[6] = { "1 Full", "2 Tight", "3 Mid", "4 Djent", "5 Razor", "6 Blade" };
+        static const char* modes[6] = { "Full", "Tight", "Mid", "Djent", "Razor", "Blade" };
         int idx = juce::jlimit(0, 5, juce::roundToInt(precAttackKnob.getValue()));
         return juce::String(modes[idx]);
     }
 
     void updatePrecisionAttackReadout()
     {
-        precAttackLabel.setText("ATT: " + getPrecisionAttackModeName(), juce::dontSendNotification);
+        precAttackLabel.setText(getPrecisionAttackModeName(), juce::dontSendNotification);
+    }
+
+    void timerCallback() override
+    {
+        if (!isVisible())
+            return;
+        const bool compActive = (apvts.getRawParameterValue(ParamIDs::preFxBypass)->load() < 0.5f)
+                             && (apvts.getRawParameterValue(ParamIDs::compEnabled)->load() > 0.5f);
+        if (!compActive && compGrDb > 0.05f)
+        {
+            compGrDb = juce::jmax(0.0f, compGrDb - 1.5f);
+            repaint(compMeterRect.toNearestInt().expanded(4));
+        }
     }
 
     void mouseMove(const juce::MouseEvent& e) override
@@ -261,18 +288,22 @@ public:
                 g.fillRect(nextBox.getX() - 5.0f * s, yCable - 7.0f * s, 5.0f * s, 14.0f * s);
             }
         }
+
+        // Medidor horizontal de reduccion de ganancia (GR) en el compresor
+        drawHorizontalGrMeter(g, compMeterRect, onStates[1], compGrDb, s);
     }
 
     void resized() override
     {
         const float s = (float)getWidth() / 1060.0f;
         const float labelFont = juce::jlimit(8.5f, 14.5f, 9.8f * s);
+        const float modeFont = juce::jlimit(11.0f, 17.5f, 13.0f * s);
 
-        auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot)
+        auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot, float fontSz = -1.0f)
         {
-            lb.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            lb.setBounds(slot.removeFromTop(juce::roundToInt(14.0f * s)));
-            const int side = juce::jlimit(juce::roundToInt(34.0f * s), juce::roundToInt(58.0f * s),
+            lb.setFont(juce::FontOptions(fontSz > 0.0f ? fontSz : labelFont, juce::Font::bold));
+            lb.setBounds(slot.removeFromTop(juce::roundToInt((fontSz > 0.0f ? 18.0f : 14.0f) * s)));
+            const int side = juce::jlimit(juce::roundToInt(32.0f * s), juce::roundToInt(54.0f * s),
                                           juce::jmin(slot.getWidth() - juce::roundToInt(10.0f * s),
                                                      slot.getHeight() - juce::roundToInt(4.0f * s)));
             sl.setBounds(slot.withSizeKeepingCentre(side, side));
@@ -291,12 +322,15 @@ public:
             cfgKnobLayout(gateRelSlider,    gateRelLabel,    row.reduced(2));
         }
 
-        // PEDAL 1: DYNA COMP
+        // PEDAL 1: DYNA COMP + medidor horizontal de compresion
         {
             auto b = getPedalRect(1);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
             inner.removeFromTop(juce::roundToInt(46.0f * s));
             inner.removeFromBottom(juce::roundToInt(72.0f * s));
+
+            compMeterRect = inner.removeFromTop(juce::roundToInt(18.0f * s)).reduced(juce::roundToInt(4.0f * s), juce::roundToInt(2.0f * s)).toFloat();
+            inner.removeFromTop(juce::roundToInt(4.0f * s));
 
             const int rowH = inner.getHeight() / 3;
             auto row1 = inner.removeFromTop(rowH);
@@ -310,7 +344,7 @@ public:
 
             auto row3 = inner;
             cfgKnobLayout(compMixSlider, compMixLabel, row3.removeFromLeft(halfW).reduced(2));
-            compSnappyBtn.setBounds(row3.reduced(4, juce::roundToInt(18.0f * s)));
+            compSnappyBtn.setBounds(row3.reduced(4, juce::roundToInt(16.0f * s)));
         }
 
         // PEDAL 2: CLASSIC TS
@@ -330,7 +364,7 @@ public:
             cfgKnobLayout(tsToneSlider, tsToneLabel, midRow.withSizeKeepingCentre(halfW, midRow.getHeight()).reduced(2));
         }
 
-        // PEDAL 3: PRECISION DRIVE
+        // PEDAL 3: PRECISION DRIVE (nombre del modo mas grande)
         {
             auto b = getPedalRect(3);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -348,7 +382,7 @@ public:
             cfgKnobLayout(precMidSlider,    precMidLabel,    midRow.reduced(2));
 
             auto botRow = inner;
-            cfgKnobLayout(precAttackKnob, precAttackLabel, botRow.withSizeKeepingCentre(halfW + juce::roundToInt(16.0f * s), botRow.getHeight()).reduced(1));
+            cfgKnobLayout(precAttackKnob, precAttackLabel, botRow.withSizeKeepingCentre(halfW + juce::roundToInt(22.0f * s), botRow.getHeight()).reduced(1), modeFont);
         }
 
         // PEDAL 4: CENTAUR
@@ -371,6 +405,36 @@ public:
     }
 
 private:
+    static void drawHorizontalGrMeter(juce::Graphics& g, juce::Rectangle<float> r, bool isOn, float grDb, float s)
+    {
+        if (r.isEmpty())
+            return;
+
+        g.setColour(juce::Colour(0xff140607).withAlpha(0.92f));
+        g.fillRoundedRectangle(r, 4.0f * s);
+        g.setColour(juce::Colours::white.withAlpha(0.22f));
+        g.drawRoundedRectangle(r, 4.0f * s, 1.0f);
+
+        const float norm = isOn ? juce::jlimit(0.0f, 1.0f, grDb / 15.0f) : 0.0f;
+        const int segs = 12;
+        const float pad = 2.0f * s;
+        const float gap = 1.5f * s;
+        const float availW = r.getWidth() - pad * 2.0f - gap * (segs - 1);
+        const float segW = juce::jmax(2.0f, availW / (float)segs);
+        const float segH = r.getHeight() - pad * 2.0f;
+
+        // Crece de derecha a izquierda (reduccion de ganancia GR)
+        for (int i = 0; i < segs; ++i)
+        {
+            const float frac = (float)(i + 1) / (float)segs;
+            const bool lit = norm >= (frac - 0.5f / (float)segs);
+            const float x = r.getRight() - pad - (i + 1) * segW - i * gap;
+            juce::Colour col = (i >= 9) ? juce::Colour(0xfff59e0b) : juce::Colour(0xfffca5a5);
+            g.setColour(lit ? col : col.darker(2.5f).withAlpha(0.35f));
+            g.fillRoundedRectangle(x, r.getY() + pad, segW, segH, 1.5f * s);
+        }
+    }
+
     juce::Rectangle<int> getPedalRect(int index) const
     {
         const float w = (float)getWidth();
@@ -518,7 +582,7 @@ private:
         bindSlider(precBrightSlider, "PRECISION BRIGHT: Ajusta la claridad y el filo en frecuencias altas.");
         bindSlider(precVolSlider,    "PRECISION VOLUME: Nivel de empuje hacia el amplificador.");
         bindSlider(precMidSlider,    "PRECISION MID: Realza o recorta los medios del Precision Drive.");
-        bindSlider(precAttackKnob,   "ATTACK (1-6): Selector rotatorio de 6 modos de recorte de graves.");
+        bindSlider(precAttackKnob,   "ATTACK: Selector de modo de ataque (Full, Tight, Mid, Djent, Razor, Blade).");
 
         bindSlider(klonGainSlider,   "KLON GAIN: Mezcla progresivamente la señal saturada con la señal limpia.");
         bindSlider(klonTrebleSlider, "KLON TREBLE: Realza o suaviza los agudos sin perder cuerpo.");
@@ -530,6 +594,8 @@ private:
     std::function<void(const juce::String&)> hoverCallback;
     std::vector<std::unique_ptr<HoverHelpBinder>> hoverBinders;
     int hoveredFootswitch = -1;
+    float compGrDb = 0.0f;
+    juce::Rectangle<float> compMeterRect;
 
     juce::Slider gateThreshSlider, gateRelSlider;
     juce::Label gateThreshLabel, gateRelLabel;

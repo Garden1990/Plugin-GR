@@ -449,6 +449,7 @@ void RioaudioEditor::timerCallback()
     }
 
     ampView.setInputDriveLevel(processor.getPreAmpLevel());
+    preFxView.setCompressorGainReductionDb(processor.getCompGainReductionDb());
 
     const bool st = processor.apvts.getRawParameterValue(ParamIDs::inputStereo)->load() > 0.5f;
     if (inputModeBtn.getToggleState() != st)
@@ -628,7 +629,7 @@ void RioaudioEditor::paint(juce::Graphics& g)
     SuiteLookAndFeel::drawPluginBackground(g, getLocalBounds());
 
     const int row1H = juce::roundToInt(40.0f * scale);
-    const int topH  = juce::roundToInt(126.0f * scale);
+    const int topH  = juce::roundToInt(142.0f * scale);
 
     g.setColour(juce::Colour(0xff090c14).withAlpha(0.88f));
     g.fillRect(0, 0, getWidth(), row1H);
@@ -707,7 +708,7 @@ void RioaudioEditor::resized()
     auto S = [s](float v) { return juce::roundToInt(v * s); };
 
     const int row1H = S(40.0f);
-    const int topH  = S(126.0f);
+    const int topH  = S(142.0f);
     const int bottomH = S(42.0f);
 
     // FILA 1: Logo | Undo/Redo + A/B/A>B | 5 Icon Tabs centrados | BYPASS + OS derecha
