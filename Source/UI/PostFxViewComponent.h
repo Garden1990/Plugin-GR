@@ -35,7 +35,6 @@ public:
             addAndMakeVisible(l);
         };
 
-        // 1. DELAY
         delayModeCombo.addItemList({ "Tape Echo", "Digital", "Analog BBD" }, 1);
         delayModeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(delayModeCombo);
@@ -65,7 +64,6 @@ public:
         setupKnob(delayMixSlider,  delayMixLabel,  "MIX",       dlyAccent, dlyKnob, juce::Colours::white);
         delayMixSlider.setTextValueSuffix("%");
 
-        // 2. REVERB
         reverbTypeCombo.addItemList({ "Plate", "Hall", "Room", "Ambient" }, 1);
         reverbTypeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(reverbTypeCombo);
@@ -82,7 +80,6 @@ public:
         setupKnob(revMixSlider,     revMixLabel,     "MIX",       revAccent, revKnob, juce::Colours::white);
         revMixSlider.setTextValueSuffix("%");
 
-        // 3. CHORUS
         chorusModeCombo.addItemList({ "CE-2 Classic", "Dimension I", "Dimension II", "Tri-Chorus" }, 1);
         chorusModeCombo.setScrollWheelEnabled(true);
         addAndMakeVisible(chorusModeCombo);
@@ -98,7 +95,6 @@ public:
         setupKnob(choMixSlider,   choMixLabel,   "MIX",   choAccent, choKnob, juce::Colours::white);
         choMixSlider.setTextValueSuffix("%");
 
-        // Attachments
         delayModeAtt     = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, ParamIDs::delayMode, delayModeCombo);
         delaySyncAtt     = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, ParamIDs::delaySync, delaySyncBtn);
         delayPingPongAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, ParamIDs::delayPingPong, delayPingPongBtn);
@@ -253,14 +249,15 @@ public:
     void resized() override
     {
         const float s = (float)getWidth() / 1060.0f;
-        const float labelFont = juce::jlimit(8.5f, 15.0f, 10.2f * s);
+        const float labelFont = juce::jlimit(8.5f, 14.5f, 9.8f * s);
 
         auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot)
         {
             lb.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            lb.setBounds(slot.removeFromTop(juce::roundToInt(15.0f * s)));
-            const int side = juce::jmin(slot.getWidth() - juce::roundToInt(4.0f * s),
-                                        slot.getHeight() - juce::roundToInt(2.0f * s));
+            lb.setBounds(slot.removeFromTop(juce::roundToInt(14.0f * s)));
+            const int side = juce::jlimit(juce::roundToInt(36.0f * s), juce::roundToInt(60.0f * s),
+                                          juce::jmin(slot.getWidth() - juce::roundToInt(12.0f * s),
+                                                     slot.getHeight() - juce::roundToInt(4.0f * s)));
             sl.setBounds(slot.withSizeKeepingCentre(side, side));
         };
 
@@ -356,7 +353,7 @@ private:
         const float gap = w * 0.026f;
         const float pedalW = (w - marginX * 2.0f - gap * 2.0f) / 3.0f;
         const float pedalY = h * 0.095f;
-        const float pedalH = h * 0.81f; // Chasis mas compacto y proporcionado
+        const float pedalH = h * 0.81f;
 
         return juce::Rectangle<float>(marginX + index * (pedalW + gap), pedalY, pedalW, pedalH).toNearestInt();
     }
@@ -409,7 +406,6 @@ private:
         SuiteLookAndFeel::drawScrew(g, box.getX() + scrOff,     box.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, box.getRight() - scrOff, box.getBottom() - scrOff, scrR);
 
-        // Titulo grande y moderno
         auto header = box.reduced(12.0f * s, 8.0f * s).removeFromTop(38.0f * s);
         g.setColour(st.titleCol);
         g.setFont(juce::FontOptions(juce::jlimit(13.5f, 23.0f, 17.5f * s), juce::Font::bold));
@@ -419,7 +415,6 @@ private:
         g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.5f, 9.2f * s), juce::Font::bold));
         g.drawText(st.subtitle, header.toNearestInt(), juce::Justification::centred);
 
-        // LED mas alto y separado del boton
         auto footArea = box.reduced(12.0f * s, 6.0f * s).removeFromBottom(74.0f * s);
         SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 8.0f * s, 4.5f * s, isOn, st.ledCol);
 

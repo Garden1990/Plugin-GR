@@ -13,7 +13,8 @@ public:
     {
         const juce::String ids[] = {
             ParamIDs::gateEnabled, ParamIDs::compEnabled, ParamIDs::tsEnabled,
-            ParamIDs::precEnabled, ParamIDs::klonEnabled, ParamIDs::preFxBypass
+            ParamIDs::precEnabled, ParamIDs::klonEnabled, ParamIDs::preFxBypass,
+            ParamIDs::precAttack
         };
         for (const auto& id : ids)
             apvts.addParameterListener(id, this);
@@ -41,7 +42,7 @@ public:
         setupKnob(gateRelSlider,    gateRelLabel,    "DECAY",  juce::Colour(0xff38bdf8), juce::Colour(0xff232730), juce::Colours::white);
         gateRelSlider.setTextValueSuffix(" ms");
 
-        // 2. COMPRESSOR
+        // 2. DYNA COMP
         compSnappyBtn.setButtonText("SNAPPY");
         compSnappyBtn.setColour(juce::ToggleButton::textColourId, juce::Colours::white);
         addAndMakeVisible(compSnappyBtn);
@@ -59,7 +60,7 @@ public:
         setupKnob(tsToneSlider,  tsToneLabel,  "TONE",  juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
         setupKnob(tsLevelSlider, tsLevelLabel, "LEVEL", juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
 
-        // 4. PRECISION DRIVE (+ ATTACK knob de 6 pasos)
+        // 4. PRECISION DRIVE (+ ATTACK knob de 6 modos con lectura del modo activo)
         setupKnob(precDriveSlider,  precDriveLabel,  "DRIVE",  juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precBrightSlider, precBrightLabel, "BRIGHT", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precVolSlider,    precVolLabel,    "VOLUME", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
@@ -73,8 +74,14 @@ public:
             int idx = juce::jlimit(0, 5, juce::roundToInt(val));
             return juce::String(modes[idx]);
         };
+        precAttackKnob.onValueChange = [this]
+        {
+            updatePrecisionAttackReadout();
+            if (hoverCallback)
+                hoverCallback("PRECISION ATTACK: Modo " + getPrecisionAttackModeName() + " seleccionado.");
+        };
 
-        // 5. KLON CENTAUR
+        // 5. CENTAUR
         const juce::Colour klonText(0xff29140e);
         const juce::Colour klonKnob(0xff4a161b);
         const juce::Colour klonAccent(0xff7f1d1d);
@@ -109,6 +116,7 @@ public:
         klonOutputAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::klonOutput, klonOutputSlider);
         klonBassAtt   = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, ParamIDs::klonBass, klonBassSlider);
 
+        updatePrecisionAttackReadout();
         installHoverHelp();
     }
 
@@ -116,10 +124,23 @@ public:
     {
         const juce::String ids[] = {
             ParamIDs::gateEnabled, ParamIDs::compEnabled, ParamIDs::tsEnabled,
-            ParamIDs::precEnabled, ParamIDs::klonEnabled, ParamIDs::preFxBypass
+            ParamIDs::precEnabled, ParamIDs::klonEnabled, ParamIDs::preFxBypass,
+            ParamIDs::precAttack
         };
         for (const auto& id : ids)
             apvts.removeParameterListener(id, this);
+    }
+
+    juce::String getPrecisionAttackModeName() const
+    {
+        static const char* modes[6] = { "1 Full", "2 Tight", "3 Mid", "4 Djent", "5 Razor", "6 Blade" };
+        int idx = juce::jlimit(0, 5, juce::roundToInt(precAttackKnob.getValue()));
+        return juce::String(modes[idx]);
+    }
+
+    void updatePrecisionAttackReadout()
+    {
+        precAttackLabel.setText("ATT: " + getPrecisionAttackModeName(), juce::dontSendNotification);
     }
 
     void mouseMove(const juce::MouseEvent& e) override
@@ -245,31 +266,32 @@ public:
     void resized() override
     {
         const float s = (float)getWidth() / 1060.0f;
-        const float labelFont = juce::jlimit(8.5f, 15.0f, 10.2f * s);
+        const float labelFont = juce::jlimit(8.5f, 14.5f, 9.8f * s);
 
         auto cfgKnobLayout = [&](juce::Slider& sl, juce::Label& lb, juce::Rectangle<int> slot)
         {
             lb.setFont(juce::FontOptions(labelFont, juce::Font::bold));
-            lb.setBounds(slot.removeFromTop(juce::roundToInt(15.0f * s)));
-            const int side = juce::jmin(slot.getWidth() - juce::roundToInt(4.0f * s),
-                                        slot.getHeight() - juce::roundToInt(2.0f * s));
+            lb.setBounds(slot.removeFromTop(juce::roundToInt(14.0f * s)));
+            const int side = juce::jlimit(juce::roundToInt(34.0f * s), juce::roundToInt(58.0f * s),
+                                          juce::jmin(slot.getWidth() - juce::roundToInt(10.0f * s),
+                                                     slot.getHeight() - juce::roundToInt(4.0f * s)));
             sl.setBounds(slot.withSizeKeepingCentre(side, side));
         };
 
-        // PEDAL 0: NOISE GATE (2 knobs grandes bien centrados verticalmente)
+        // PEDAL 0: NOISE GATE
         {
             auto b = getPedalRect(0);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
             inner.removeFromTop(juce::roundToInt(48.0f * s));
             inner.removeFromBottom(juce::roundToInt(74.0f * s));
 
-            auto row = inner.withSizeKeepingCentre(inner.getWidth(), juce::roundToInt(108.0f * s));
+            auto row = inner.withSizeKeepingCentre(inner.getWidth(), juce::roundToInt(92.0f * s));
             int halfW = row.getWidth() / 2;
             cfgKnobLayout(gateThreshSlider, gateThreshLabel, row.removeFromLeft(halfW).reduced(2));
             cfgKnobLayout(gateRelSlider,    gateRelLabel,    row.reduced(2));
         }
 
-        // PEDAL 1: DYNA COMP (3 filas compactas)
+        // PEDAL 1: DYNA COMP
         {
             auto b = getPedalRect(1);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -291,7 +313,7 @@ public:
             compSnappyBtn.setBounds(row3.reduced(4, juce::roundToInt(18.0f * s)));
         }
 
-        // PEDAL 2: CLASSIC TS (2 filas amplias)
+        // PEDAL 2: CLASSIC TS
         {
             auto b = getPedalRect(2);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -308,7 +330,7 @@ public:
             cfgKnobLayout(tsToneSlider, tsToneLabel, midRow.withSizeKeepingCentre(halfW, midRow.getHeight()).reduced(2));
         }
 
-        // PEDAL 3: PRECISION DRIVE (2 filas de 2 + knob rotatorio de 6 pasos ATTACK)
+        // PEDAL 3: PRECISION DRIVE
         {
             auto b = getPedalRect(3);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -326,10 +348,10 @@ public:
             cfgKnobLayout(precMidSlider,    precMidLabel,    midRow.reduced(2));
 
             auto botRow = inner;
-            cfgKnobLayout(precAttackKnob, precAttackLabel, botRow.withSizeKeepingCentre(halfW + juce::roundToInt(10.0f * s), botRow.getHeight()).reduced(1));
+            cfgKnobLayout(precAttackKnob, precAttackLabel, botRow.withSizeKeepingCentre(halfW + juce::roundToInt(16.0f * s), botRow.getHeight()).reduced(1));
         }
 
-        // PEDAL 4: CENTAUR (2 filas bien repartidas)
+        // PEDAL 4: CENTAUR
         {
             auto b = getPedalRect(4);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -357,7 +379,7 @@ private:
         const float gap = w * 0.016f;
         const float pedalW = (w - marginX * 2.0f - gap * 4.0f) / 5.0f;
         const float pedalY = h * 0.10f;
-        const float pedalH = h * 0.80f; // Chasis mas proporcionado respecto a los knobs
+        const float pedalH = h * 0.80f;
 
         return juce::Rectangle<float>(marginX + index * (pedalW + gap), pedalY, pedalW, pedalH).toNearestInt();
     }
@@ -410,7 +432,6 @@ private:
         SuiteLookAndFeel::drawScrew(g, box.getX() + scrOff,     box.getBottom() - scrOff, scrR);
         SuiteLookAndFeel::drawScrew(g, box.getRight() - scrOff, box.getBottom() - scrOff, scrR);
 
-        // Titulo moderno mas grande y limpio
         auto header = box.reduced(10.0f * s, 8.0f * s).removeFromTop(38.0f * s);
         g.setColour(st.titleCol);
         g.setFont(juce::FontOptions(juce::jlimit(13.0f, 22.0f, 16.5f * s), juce::Font::bold));
@@ -420,7 +441,6 @@ private:
         g.setFont(juce::FontOptions(juce::jlimit(8.0f, 12.5f, 9.2f * s), juce::Font::bold));
         g.drawText(st.subtitle, header.toNearestInt(), juce::Justification::centred);
 
-        // Zona de footswitch con LED mas alto y separado del boton
         auto footArea = box.reduced(12.0f * s, 6.0f * s).removeFromBottom(74.0f * s);
         SuiteLookAndFeel::drawHardwareLed(g, footArea.getCentreX(), footArea.getY() + 8.0f * s, 4.5f * s, isOn, st.ledCol);
 
@@ -451,9 +471,14 @@ private:
         g.drawText(isOn ? "ON" : "BYPASS", footArea.removeFromBottom(14.0f * s).toNearestInt(), juce::Justification::centred);
     }
 
-    void parameterChanged(const juce::String&, float) override
+    void parameterChanged(const juce::String& paramID, float) override
     {
-        juce::MessageManager::callAsync([this] { repaint(); });
+        juce::MessageManager::callAsync([this, paramID]
+        {
+            if (paramID == ParamIDs::precAttack)
+                updatePrecisionAttackReadout();
+            repaint();
+        });
     }
 
     void installHoverHelp()
