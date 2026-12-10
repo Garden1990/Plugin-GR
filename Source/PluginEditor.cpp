@@ -712,16 +712,16 @@ void RioaudioEditor::resized()
     const int bottomH = S(42.0f);
 
     // FILA 1: Logo | Undo/Redo + A/B/A>B | 5 Icon Tabs centrados | BYPASS + OS derecha
-    undoBtn.setBounds(S(118.0f), S(7.0f), S(26.0f), S(26.0f));
-    redoBtn.setBounds(S(147.0f), S(7.0f), S(26.0f), S(26.0f));
-    slotABtn.setBounds(S(180.0f), S(7.0f), S(24.0f), S(26.0f));
-    slotBBtn.setBounds(S(207.0f), S(7.0f), S(24.0f), S(26.0f));
-    copyABBtn.setBounds(S(234.0f), S(7.0f), S(36.0f), S(26.0f));
+    undoBtn.setBounds(S(114.0f), S(7.0f), S(24.0f), S(26.0f));
+    redoBtn.setBounds(S(141.0f), S(7.0f), S(24.0f), S(26.0f));
+    slotABtn.setBounds(S(172.0f), S(7.0f), S(24.0f), S(26.0f));
+    slotBBtn.setBounds(S(199.0f), S(7.0f), S(24.0f), S(26.0f));
+    copyABBtn.setBounds(S(226.0f), S(7.0f), S(34.0f), S(26.0f));
 
-    int tabW = S(68.0f);
-    int startX = (getWidth() - tabW * 5) / 2;
+    int tabW = S(84.0f);
+    int startX = (getWidth() - tabW * 5) / 2 + S(12.0f);
     for (int i = 0; i < 5; ++i)
-        tabButtons[i].setBounds(startX + i * tabW + S(3.0f), S(6.0f), tabW - S(6.0f), S(28.0f));
+        tabButtons[i].setBounds(startX + i * tabW + S(4.0f), S(6.0f), tabW - S(8.0f), S(28.0f));
 
     globalBypassBtn.setBounds(getWidth() - S(236.0f), S(7.0f), S(72.0f), S(26.0f));
     osLabel.setFont(juce::FontOptions(juce::jlimit(9.0f, 14.0f, 10.5f * s), juce::Font::bold));

@@ -5,9 +5,9 @@
   <PARAM id="inputStereo" value="0"/>
   <PARAM id="oversampleMode" value="0"/>
   <PARAM id="globalBypass" value="0"/>
-  <PARAM id="preFxBypass" value="0"/>
+  <PARAM id="preFxBypass" value="1"/>
   <PARAM id="irBypass" value="0"/>
-  <PARAM id="postFxBypass" value="0"/>
+  <PARAM id="postFxBypass" value="1"/>
   <PARAM id="gateEnabled" value="0"/>
   <PARAM id="gateThreshold" value="-65"/>
   <PARAM id="gateRelease" value="80"/>
@@ -62,7 +62,7 @@
   <PARAM id="irBLpf" value="12000"/>
   <PARAM id="irBAlignMs" value="0"/>
   <PARAM id="irBPhase" value="0"/>
-  <PARAM id="eqEnabled" value="1"/>
+  <PARAM id="eqEnabled" value="0"/>
   <PARAM id="eqHpfFreq" value="20"/>
   <PARAM id="eqLpfFreq" value="20000"/>
   <PARAM id="eqBand0" value="0"/>
