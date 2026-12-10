@@ -21,7 +21,7 @@ public:
         float delayMod = 22.0f;
         float delayMix = 28.0f;
         bool delayPingPong = true;
-        float delayDucking = 25.0f; // 0..100% ducking cuando entra la señal directa
+        float delayDucking = 25.0f;
         double hostBpm = 120.0;
 
         // 2. Reverb (Lexicon 224 Style 8-Line Hadamard FDN: Plate / Hall / Room / Ambient)
@@ -29,10 +29,10 @@ public:
         int reverbType = 0;        // 0=Plate, 1=Hall, 2=Room, 3=Ambient
         float reverbDecay = 46.0f;
         float reverbPreDelayMs = 18.0f;
-        float reverbDamping = 58.0f; // Tone (0=oscuro, 100=brillante)
+        float reverbDamping = 58.0f;
         float reverbMod = 25.0f;
         float reverbMix = 26.0f;
-        float reverbShimmer = 0.0f; // 0..100% realimentacion octava aguda en la cola
+        float reverbShimmer = 0.0f;
 
         // 3. Chorus (Boss CE-2 / Dimension D / Tri-Chorus)
         bool chorusOn = false;
@@ -41,11 +41,12 @@ public:
         float chorusDepth = 42.0f;
         float chorusTone = 65.0f;
         float chorusMix = 40.0f;
-        float chorusWidth = 75.0f; // 0..100% amplitud estéreo / mezcla lateral
+        float chorusWidth = 75.0f;
 
-        // 4. Global Doubler (Top Bar)
+        // 4. Global Doubler & Output Safety Limiter
         bool doublerOn = false;
         float doublerSpreadMs = 6.0f;
+        bool limiterOn = true;
     };
 
     void prepare(const juce::dsp::ProcessSpec& spec)
@@ -143,6 +144,8 @@ public:
         doublerDelay.reset();
         doublerToneFilter.reset();
         doublerLfoPhase = 0.0f;
+
+        limiterGain = 1.0f;
     }
 
     void process(juce::AudioBuffer<float>& buffer, const Params& p)
@@ -163,6 +166,38 @@ public:
 
         if (p.doublerOn && numChannels >= 2)
             processDoubler(buffer, p);
+
+        if (p.limiterOn)
+            applyOutputLimiter(buffer);
+    }
+
+    // Limitador transparente de seguridad (-0.3 dBFS) para evitar picos digitales en DAW / Directo
+    void applyOutputLimiter(juce::AudioBuffer<float>& buffer)
+    {
+        const int numSamples = buffer.getNumSamples();
+        const int numChannels = juce::jmin(2, buffer.getNumChannels());
+        const float ceiling = 0.966f; // -0.3 dBFS
+        const float attCoeff = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.0005));
+        const float relCoeff = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.065));
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            float peak = 0.0f;
+            for (int ch = 0; ch < numChannels; ++ch)
+                peak = juce::jmax(peak, std::abs(buffer.getSample(ch, i)));
+
+            const float desiredGain = (peak > ceiling) ? (ceiling / peak) : 1.0f;
+            const float coeff = (desiredGain < limiterGain) ? attCoeff : relCoeff;
+            limiterGain += coeff * (desiredGain - limiterGain);
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                float y = buffer.getSample(ch, i) * limiterGain;
+                if (std::abs(y) > ceiling)
+                    y = ceiling * std::tanh(y / ceiling);
+                buffer.setSample(ch, i, y);
+            }
+        }
     }
 
 private:
@@ -355,7 +390,6 @@ private:
 
                 if (shimmerAmt > 0.001f)
                 {
-                    // Lectura a doble velocidad en ventana circular para octava aguda suave
                     shimmerPhase[k] += shimmerRate;
                     if (shimmerPhase[k] >= 1.0f) shimmerPhase[k] -= 1.0f;
                     const float tapDelay = 4.0f + shimmerPhase[k] * shimmerWindow;
@@ -481,7 +515,6 @@ private:
             wetL = chorusLpL.processSample(0, wetL);
             wetR = chorusLpR.processSample(0, wetR);
 
-            // Control de amplitud / anchura estéreo (Mid/Side)
             const float midW = 0.5f * (wetL + wetR);
             const float sideW = 0.5f * (wetL - wetR) * (0.25f + 1.45f * widthNorm);
             const float finalWetL = midW + sideW;
@@ -522,6 +555,8 @@ private:
         }
     }
 
+
+
     double sampleRate = 44100.0;
 
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> delayLineL { 96000 };
@@ -552,4 +587,6 @@ private:
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> doublerDelay { 4096 };
     juce::dsp::StateVariableTPTFilter<float> doublerToneFilter;
     float doublerLfoPhase = 0.0f;
+
+    float limiterGain = 1.0f;
 };

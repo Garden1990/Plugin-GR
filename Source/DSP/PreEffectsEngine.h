@@ -49,21 +49,27 @@ public:
     {
         gateEnv = 0.0f;
         gateGain = 1.0f;
+        gateHoldCounter = 0;
         compEnv = 0.0f;
 
         for (int ch = 0; ch < 2; ++ch)
         {
+            gateSidechainHpf[ch].reset();
+
             tsPreHpf[ch].reset();
             tsMidHump[ch].reset();
             tsToneLpf[ch].reset();
+            tsDcBlock[ch].reset();
 
             precAttackHpf[ch].reset();
             precMidPeak[ch].reset();
             precBrightShelf[ch].reset();
+            precDcBlock[ch].reset();
 
             klonBassShelf[ch].reset();
             klonMidHump[ch].reset();
             klonTrebleShelf[ch].reset();
+            klonDcBlock[ch].reset();
         }
     }
 
@@ -76,28 +82,46 @@ public:
 
         updateFilters(p);
 
+        // 1. NOISE GATE CON SIDECHAIN HPF + HOLD ANTI-CHATTERING
         if (p.gateOn)
         {
             const float threshLin = juce::Decibels::decibelsToGain(p.gateThreshDb);
-            const float closeThreshLin = threshLin * 0.78f;
-            const float attCoeff = std::exp(-1.0f / (float)(sampleRate * 0.0015));
+            const float closeThreshLin = threshLin * 0.72f;
+            const float attCoeff = std::exp(-1.0f / (float)(sampleRate * 0.0012));
             const float relCoeff = std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
-            const float gateOpenSmooth  = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.002));
+            const float gateOpenSmooth  = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.0015));
             const float gateCloseSmooth = 1.0f - std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
+            const int holdSamples = (int)(sampleRate * 0.018); // 18 ms de hold para evitar cortes abruptos en palm-mutes
 
             for (int i = 0; i < numSamples; ++i)
             {
-                float peak = 0.0f;
+                float scPeak = 0.0f;
                 for (int ch = 0; ch < chCount; ++ch)
-                    peak = juce::jmax(peak, std::abs(buffer.getSample(ch, i)));
+                {
+                    const float sc = gateSidechainHpf[ch].processSample(buffer.getSample(ch, i));
+                    scPeak = juce::jmax(scPeak, std::abs(sc));
+                }
 
-                if (peak > gateEnv)
-                    gateEnv = attCoeff * gateEnv + (1.0f - attCoeff) * peak;
+                if (scPeak > gateEnv)
+                    gateEnv = attCoeff * gateEnv + (1.0f - attCoeff) * scPeak;
                 else
-                    gateEnv = relCoeff * gateEnv + (1.0f - relCoeff) * peak;
+                    gateEnv = relCoeff * gateEnv + (1.0f - relCoeff) * scPeak;
 
-                const float targetG = (gateEnv >= threshLin) ? 1.0f
-                                    : (gateEnv < closeThreshLin ? 0.0f : (gateGain > 0.5f ? 1.0f : 0.0f));
+                float targetG = 0.0f;
+                if (gateEnv >= threshLin)
+                {
+                    targetG = 1.0f;
+                    gateHoldCounter = holdSamples;
+                }
+                else if (gateHoldCounter > 0)
+                {
+                    --gateHoldCounter;
+                    targetG = 1.0f;
+                }
+                else if (gateEnv >= closeThreshLin && gateGain > 0.5f)
+                {
+                    targetG = 1.0f;
+                }
 
                 const float coeff = (targetG > gateGain) ? gateOpenSmooth : gateCloseSmooth;
                 gateGain += coeff * (targetG - gateGain);
@@ -109,14 +133,17 @@ public:
         else
         {
             gateGain = 1.0f;
+            gateHoldCounter = 0;
         }
 
+        // 2. COMPRESSOR (Soft-knee + mezcla paralela)
         if (p.compOn)
         {
             const float amt = p.compAmount / 10.0f;
             const float threshDb = -10.0f - amt * 26.0f;
             const float ratio = 2.5f + amt * 5.5f;
-            const double attSec = p.compSnappy ? 0.0025 : juce::jlimit(0.0005, 0.060, (double)p.compAttackMs * 0.001);
+            const float kneeWidth = 6.0f;
+            const double attSec = p.compSnappy ? 0.0022 : juce::jlimit(0.0005, 0.060, (double)p.compAttackMs * 0.001);
             const double relSec = juce::jlimit(0.020, 0.400, (double)p.compReleaseMs * 0.001);
             const float attC = std::exp(-1.0f / (float)(sampleRate * attSec));
             const float relC = std::exp(-1.0f / (float)(sampleRate * relSec));
@@ -135,9 +162,18 @@ public:
                     compEnv = relC * compEnv + (1.0f - relC) * peak;
 
                 const float envDb = juce::Decibels::gainToDecibels(compEnv + 1e-7f);
+                const float overDb = envDb - threshDb;
                 float gainRedDb = 0.0f;
-                if (envDb > threshDb)
-                    gainRedDb = (threshDb - envDb) * (1.0f - 1.0f / ratio);
+
+                if (overDb > kneeWidth * 0.5f)
+                {
+                    gainRedDb = -overDb * (1.0f - 1.0f / ratio);
+                }
+                else if (overDb > -kneeWidth * 0.5f)
+                {
+                    const float x = overDb + kneeWidth * 0.5f;
+                    gainRedDb = -(1.0f - 1.0f / ratio) * (x * x) / (2.0f * kneeWidth);
+                }
 
                 const float g = juce::Decibels::decibelsToGain(gainRedDb) * makeup;
                 for (int ch = 0; ch < chCount; ++ch)
@@ -149,6 +185,7 @@ public:
             }
         }
 
+        // 3. CLASSIC TS (Soft-clipping asimétrico + DC block)
         if (p.tsOn)
         {
             const float drive = 1.2f + std::pow(p.tsDrive / 10.0f, 1.3f) * 14.0f;
@@ -166,11 +203,13 @@ public:
                     float clipped = std::tanh((x * drive) + 0.08f) - std::tanh(0.08f);
                     float mixed = 0.78f * clipped + 0.22f * dry;
                     mixed = tsToneLpf[ch].processSample(mixed);
+                    mixed = tsDcBlock[ch].processSample(mixed);
                     data[i] = mixed * outGain;
                 }
             }
         }
 
+        // 4. PRECISION DRIVE (Attack 6-pos + Mid + Bright + DC block)
         if (p.precOn)
         {
             const float drive = 1.1f + std::pow(p.precDrive / 10.0f, 1.35f) * 13.0f;
@@ -185,11 +224,13 @@ public:
                     x = precMidPeak[ch].processSample(x);
                     float sat = std::tanh(x * drive * 1.15f);
                     sat = precBrightShelf[ch].processSample(sat);
+                    sat = precDcBlock[ch].processSample(sat);
                     data[i] = sat * outGain;
                 }
             }
         }
 
+        // 5. KLON CENTAUR (Dual-ganged clean/dirty blend + Bass/Treble + DC block)
         if (p.klonOn)
         {
             const float gNorm = p.klonGain / 10.0f;
@@ -209,6 +250,7 @@ public:
                     float clip = std::tanh((boosted * drive) + 0.12f) - std::tanh(0.12f);
                     float sum = bassShaped * cleanWeight + clip * dirtyWeight;
                     sum = klonTrebleShelf[ch].processSample(sum);
+                    sum = klonDcBlock[ch].processSample(sum);
                     data[i] = sum * outGain;
                 }
             }
@@ -218,6 +260,9 @@ public:
 private:
     void updateFilters(const Params& p)
     {
+        auto scHpf = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 95.0f, 0.707f);
+        auto dcBlk = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 14.0f, 0.707f);
+
         const float tsToneHz = 900.0f + (p.tsTone / 10.0f) * 3600.0f;
         auto tsHpf  = juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate, 130.0f, 0.707f);
         auto tsMid  = juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate, 720.0f, 1.1f,
@@ -246,15 +291,19 @@ private:
 
         for (int ch = 0; ch < 2; ++ch)
         {
-            *tsPreHpf[ch].coefficients        = *tsHpf;
-            *tsMidHump[ch].coefficients       = *tsMid;
-            *tsToneLpf[ch].coefficients       = *tsLpf;
-            *precAttackHpf[ch].coefficients   = *prHpf;
-            *precMidPeak[ch].coefficients     = *prMid;
-            *precBrightShelf[ch].coefficients = *prShf;
-            *klonBassShelf[ch].coefficients   = *klBass;
-            *klonMidHump[ch].coefficients     = *klMid;
-            *klonTrebleShelf[ch].coefficients = *klShf;
+            *gateSidechainHpf[ch].coefficients = *scHpf;
+            *tsPreHpf[ch].coefficients         = *tsHpf;
+            *tsMidHump[ch].coefficients        = *tsMid;
+            *tsToneLpf[ch].coefficients        = *tsLpf;
+            *tsDcBlock[ch].coefficients        = *dcBlk;
+            *precAttackHpf[ch].coefficients    = *prHpf;
+            *precMidPeak[ch].coefficients      = *prMid;
+            *precBrightShelf[ch].coefficients  = *prShf;
+            *precDcBlock[ch].coefficients      = *dcBlk;
+            *klonBassShelf[ch].coefficients    = *klBass;
+            *klonMidHump[ch].coefficients      = *klMid;
+            *klonTrebleShelf[ch].coefficients  = *klShf;
+            *klonDcBlock[ch].coefficients      = *dcBlk;
         }
     }
 
@@ -263,9 +312,11 @@ private:
 
     float gateEnv = 0.0f;
     float gateGain = 1.0f;
+    int gateHoldCounter = 0;
     float compEnv = 0.0f;
 
-    juce::dsp::IIR::Filter<float> tsPreHpf[2], tsMidHump[2], tsToneLpf[2];
-    juce::dsp::IIR::Filter<float> precAttackHpf[2], precMidPeak[2], precBrightShelf[2];
-    juce::dsp::IIR::Filter<float> klonBassShelf[2], klonMidHump[2], klonTrebleShelf[2];
+    juce::dsp::IIR::Filter<float> gateSidechainHpf[2];
+    juce::dsp::IIR::Filter<float> tsPreHpf[2], tsMidHump[2], tsToneLpf[2], tsDcBlock[2];
+    juce::dsp::IIR::Filter<float> precAttackHpf[2], precMidPeak[2], precBrightShelf[2], precDcBlock[2];
+    juce::dsp::IIR::Filter<float> klonBassShelf[2], klonMidHump[2], klonTrebleShelf[2], klonDcBlock[2];
 };

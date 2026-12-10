@@ -60,7 +60,7 @@ private:
     juce::Array<juce::File> presetFiles;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAtt, gateThreshAtt, doublerSpreadAtt, outputAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> gateOnAtt, doublerOnAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> gateOnAtt, doublerOnAtt, limiterOnAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> osAtt;
 
     PreFxViewComponent preFxView;
@@ -75,6 +75,7 @@ private:
 
     juce::TextButton tunerBtn { "TUNER" };
     juce::TextButton audioSettingsBtn { "Audio Settings" };
+    juce::TextButton limiterBtn { "LIMITER" };
     juce::Label helpDescriptionLabel;
     std::unique_ptr<juce::ResizableCornerComponent> resizerCorner;
     juce::ComponentBoundsConstrainer boundsConstrainer;

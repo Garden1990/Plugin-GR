@@ -296,9 +296,10 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     postParams.doublerOn       = apvts.getRawParameterValue(ParamIDs::doublerEnabled)->load() > 0.5f;
     postParams.doublerSpreadMs = apvts.getRawParameterValue(ParamIDs::doublerSpread)->load();
+    postParams.limiterOn       = false; // Se aplica justo tras Output Gain
     postFxEngine.process(buffer, postParams);
 
-    // 6. Output Gain
+    // 6. Output Gain + Limitador de Seguridad
     if (autoMatchScratchBuffer.getNumChannels() > 0 && autoMatchScratchBuffer.getNumSamples() > 0)
     {
         const int copyN = juce::jmin(numSamples, autoMatchScratchBuffer.getNumSamples());
@@ -308,6 +309,9 @@ void RioaudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
 
     const float outGainDb = apvts.getRawParameterValue(ParamIDs::outputGain)->load();
     buffer.applyGain(juce::Decibels::decibelsToGain(outGainDb));
+
+    if (apvts.getRawParameterValue(ParamIDs::limiterEnabled)->load() > 0.5f)
+        postFxEngine.applyOutputLimiter(buffer);
 
     {
         float peakOut = buffer.getMagnitude(0, 0, numSamples);

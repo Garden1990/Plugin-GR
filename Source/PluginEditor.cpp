@@ -234,6 +234,12 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     addAndMakeVisible(audioSettingsBtn);
     audioSettingsBtn.onClick = [this] { openAudioSettingsIfStandalone(); };
 
+    limiterBtn.setClickingTogglesState(true);
+    limiterBtn.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff0284c7));
+    limiterBtn.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+    addAndMakeVisible(limiterBtn);
+    limiterOnAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processor.apvts, ParamIDs::limiterEnabled, limiterBtn);
+
     helpDescriptionLabel.setJustificationType(juce::Justification::centredLeft);
     helpDescriptionLabel.setColour(juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible(helpDescriptionLabel);
@@ -311,6 +317,7 @@ void RioaudioEditor::installGlobalHoverHelp()
     addHelp(osCombo,             "OVERSAMPLING: Elige 2x para baja latencia en directo o 4x / 8x para maxima definicion.");
     addHelp(tunerBtn,            "TUNER: Abre o cierra el afinador cromatico en tiempo real.");
     addHelp(audioSettingsBtn,    "Audio Settings: Abre la configuracion de dispositivo de audio y tamaño de buffer en modo Standalone.");
+    addHelp(limiterBtn,          "LIMITER: Limitador transparente de seguridad (-0.3 dBFS) en la salida para evitar saturacion digital.");
 }
 
 void RioaudioEditor::refreshPresetsCombo()
@@ -600,10 +607,11 @@ void RioaudioEditor::resized()
     // Barra inferior: TUNER + Audio Settings + Ayuda contextual
     int botY = getHeight() - bottomH + S(6.0f);
     int botH = bottomH - S(12.0f);
-    tunerBtn.setBounds(S(14.0f), botY, S(86.0f), botH);
-    audioSettingsBtn.setBounds(S(108.0f), botY, S(136.0f), botH);
-    helpDescriptionLabel.setFont(juce::FontOptions(juce::jlimit(11.5f, 20.0f, 14.2f * s), juce::Font::bold));
-    helpDescriptionLabel.setBounds(S(256.0f), botY, getWidth() - S(290.0f), botH);
+    tunerBtn.setBounds(S(14.0f), botY, S(82.0f), botH);
+    audioSettingsBtn.setBounds(S(102.0f), botY, S(128.0f), botH);
+    limiterBtn.setBounds(S(236.0f), botY, S(78.0f), botH);
+    helpDescriptionLabel.setFont(juce::FontOptions(juce::jlimit(11.5f, 20.0f, 14.0f * s), juce::Font::bold));
+    helpDescriptionLabel.setBounds(S(326.0f), botY, getWidth() - S(360.0f), botH);
 
     tunerOverlay.setBounds(getLocalBounds());
 

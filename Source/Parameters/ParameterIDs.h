@@ -126,4 +126,5 @@ namespace ParamIDs
     // Doubler (en barra superior estilo Neural)
     inline const juce::String doublerEnabled { "doublerEnabled" };
     inline const juce::String doublerSpread  { "doublerSpread" }; // ms de apertura estereo (1..25 ms)
+    inline const juce::String limiterEnabled { "limiterEnabled" }; // Limitador suave de salida
 }

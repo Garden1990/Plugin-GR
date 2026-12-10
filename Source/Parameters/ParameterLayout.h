@@ -165,6 +165,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::doublerEnabled, "Doubler On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(ParamIDs::doublerSpread, "Doubler Spread",
         juce::NormalisableRange<float>(1.0f, 25.0f, 0.1f), 6.0f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>(ParamIDs::limiterEnabled, "Limiter On", true));
 
     return { params.begin(), params.end() };
 }

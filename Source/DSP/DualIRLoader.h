@@ -30,7 +30,7 @@ public:
 
     void prepare(const juce::dsp::ProcessSpec& spec)
     {
-        sampleRate = spec.sampleRate;
+        sampleRate = spec.sampleRate > 0.0 ? spec.sampleRate : 44100.0;
         convA.prepare(spec);
         convB.prepare(spec);
 
@@ -249,7 +249,7 @@ private:
     juce::dsp::Convolution convA;
     juce::dsp::Convolution convB;
     juce::dsp::StateVariableTPTFilter<float> hpfA, lpfA, hpfB, lpfB;
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayA { 4096 }, delayB { 4096 };
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> delayA { 4096 }, delayB { 4096 };
     juce::AudioBuffer<float> bufA, bufB;
     juce::File currentFileA, currentFileB;
     bool loadedA = false;
