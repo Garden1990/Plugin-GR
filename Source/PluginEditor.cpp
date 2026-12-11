@@ -352,7 +352,8 @@ bool RioaudioEditor::keyPressed(const juce::KeyPress& key)
 
 void RioaudioEditor::parameterChanged(const juce::String&, float)
 {
-    juce::MessageManager::callAsync([this] { syncTabBypassVisuals(); });
+    juce::Component::SafePointer<RioaudioEditor> safeThis(this);
+    juce::MessageManager::callAsync([safeThis] { if (safeThis != nullptr) safeThis->syncTabBypassVisuals(); });
 }
 
 void RioaudioEditor::syncTabBypassVisuals()

@@ -455,11 +455,13 @@ private:
 
     void parameterChanged(const juce::String& paramID, float) override
     {
-        juce::MessageManager::callAsync([this, paramID]
+        juce::Component::SafePointer<PostFxViewComponent> safeThis(this);
+        juce::MessageManager::callAsync([safeThis, paramID]
         {
+            if (safeThis == nullptr) return;
             if (paramID == ParamIDs::delaySync)
-                updateDelaySyncVisibility();
-            repaint();
+                safeThis->updateDelaySyncVisibility();
+            safeThis->repaint();
         });
     }
 
