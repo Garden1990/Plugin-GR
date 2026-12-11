@@ -93,7 +93,6 @@ public:
                    juce::Rectangle<float>(card.getX() + 18.0f, card.getY() + 12.0f, 220.0f, 24.0f).toNearestInt(),
                    juce::Justification::centredLeft);
 
-        // Estado de senal (baja / ok / clip)
         juce::String sigStatus = "SIN SENAL";
         juce::Colour sigCol = juce::Colour(0xff64748b);
         if (currentLevel > 0.92f)
@@ -148,7 +147,6 @@ public:
         g.setFont(juce::FontOptions(52.0f, juce::Font::bold));
         g.drawText(noteText, noteArea.toNearestInt(), juce::Justification::centred);
 
-        // Barra medidora graduada (-50 .. 0 .. +50 cents)
         auto meter = juce::Rectangle<float>(card.getX() + 36.0f, card.getY() + 142.0f, card.getWidth() - 72.0f, 28.0f);
         g.setColour(juce::Colour(0xff080c14));
         g.fillRoundedRectangle(meter, 6.0f);
@@ -159,7 +157,6 @@ public:
         g.setColour(juce::Colour(0xff22c55e).withAlpha(0.28f));
         g.fillRect(cx - 12.0f, meter.getY() + 2.0f, 24.0f, meter.getHeight() - 4.0f);
 
-        // Marcas intermedias (-25, 0, +25)
         for (int m : { -25, 0, 25 })
         {
             const float mx = cx + (m / 50.0f) * (meter.getWidth() * 0.46f);
@@ -181,7 +178,6 @@ public:
                    juce::Rectangle<float>(card.getX() + 20.0f, card.getY() + 174.0f, card.getWidth() - 40.0f, 24.0f).toNearestInt(),
                    juce::Justification::centred);
 
-        // Guia de cuerdas de la afinacion seleccionada
         drawStringGuide(g, card, nearestMidi, hasSignal);
     }
 
@@ -190,7 +186,6 @@ public:
         auto card = getCardRect().toNearestInt();
         closeBtn.setBounds(card.getRight() - 88, card.getY() + 10, 76, 26);
 
-        // Calibracion A4 a la derecha debajo de CERRAR
         calDownBtn.setBounds(card.getRight() - 168, card.getY() + 42, 24, 22);
         calResetBtn.setBounds(card.getRight() - 140, card.getY() + 42, 36, 22);
         calUpBtn.setBounds(card.getRight() - 100, card.getY() + 42, 24, 22);

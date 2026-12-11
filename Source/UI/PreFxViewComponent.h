@@ -61,7 +61,7 @@ public:
         setupKnob(tsToneSlider,  tsToneLabel,  "TONE",  juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
         setupKnob(tsLevelSlider, tsLevelLabel, "LEVEL", juce::Colour(0xffbef264), juce::Colour(0xff1a1d1a), juce::Colours::white);
 
-        // 4. PRECISION DRIVE (+ ATTACK knob con nombre del modo destacado)
+        // 4. PRECISION DRIVE (+ ATTACK knob con nombre del modo destacado encima del mando)
         setupKnob(precDriveSlider,  precDriveLabel,  "DRIVE",  juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precBrightSlider, precBrightLabel, "BRIGHT", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
         setupKnob(precVolSlider,    precVolLabel,    "VOLUME", juce::Colour(0xff38bdf8), juce::Colour(0xff171a21), juce::Colours::white);
@@ -82,7 +82,7 @@ public:
                 hoverCallback("PRECISION ATTACK: Modo " + getPrecisionAttackModeName() + " seleccionado.");
         };
 
-        // 5. CENTAUR
+        // 5. KLON CENTAUR
         const juce::Colour klonText(0xff29140e);
         const juce::Colour klonKnob(0xff4a161b);
         const juce::Colour klonAccent(0xff7f1d1d);
@@ -289,7 +289,6 @@ public:
             }
         }
 
-        // Medidor horizontal de reduccion de ganancia (GR) en el compresor
         drawHorizontalGrMeter(g, compMeterRect, onStates[1], compGrDb, s);
     }
 
@@ -303,9 +302,9 @@ public:
         {
             lb.setFont(juce::FontOptions(fontSz > 0.0f ? fontSz : labelFont, juce::Font::bold));
             lb.setBounds(slot.removeFromTop(juce::roundToInt((fontSz > 0.0f ? 18.0f : 14.0f) * s)));
-            const int side = juce::jlimit(juce::roundToInt(32.0f * s), juce::roundToInt(54.0f * s),
-                                          juce::jmin(slot.getWidth() - juce::roundToInt(10.0f * s),
-                                                     slot.getHeight() - juce::roundToInt(4.0f * s)));
+            const int side = juce::jlimit(juce::roundToInt(34.0f * s), juce::roundToInt(58.0f * s),
+                                          juce::jmin(slot.getWidth() - juce::roundToInt(8.0f * s),
+                                                     slot.getHeight() - juce::roundToInt(3.0f * s)));
             sl.setBounds(slot.withSizeKeepingCentre(side, side));
         };
 
@@ -322,7 +321,7 @@ public:
             cfgKnobLayout(gateRelSlider,    gateRelLabel,    row.reduced(2));
         }
 
-        // PEDAL 1: DYNA COMP + medidor horizontal de compresion
+        // PEDAL 1: DYNA COMP + medidor horizontal de compresión
         {
             auto b = getPedalRect(1);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -364,7 +363,7 @@ public:
             cfgKnobLayout(tsToneSlider, tsToneLabel, midRow.withSizeKeepingCentre(halfW, midRow.getHeight()).reduced(2));
         }
 
-        // PEDAL 3: PRECISION DRIVE (nombre del modo mas grande)
+        // PEDAL 3: PRECISION DRIVE (nombre del modo encima del mando ATTACK)
         {
             auto b = getPedalRect(3);
             auto inner = b.reduced(juce::roundToInt(10.0f * s), juce::roundToInt(10.0f * s));
@@ -423,7 +422,6 @@ private:
         const float segW = juce::jmax(2.0f, availW / (float)segs);
         const float segH = r.getHeight() - pad * 2.0f;
 
-        // Crece de derecha a izquierda (reduccion de ganancia GR)
         for (int i = 0; i < segs; ++i)
         {
             const float frac = (float)(i + 1) / (float)segs;

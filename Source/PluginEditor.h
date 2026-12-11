@@ -26,11 +26,7 @@ private:
     void setActiveTab(int index);
     void toggleModuleBypassByTab(int index);
     void syncTabBypassVisuals();
-    void recordUndoSnapshot();
-    void performUndo();
-    void performRedo();
     void switchABSlot(int targetSlot);
-    void copyAToB();
     void refreshCabIRView();
     void refreshPresetsCombo();
     void savePresetDialog();
@@ -47,7 +43,7 @@ private:
     static constexpr int baseWidth  = 1100;
     static constexpr int baseHeight = 680;
 
-    // Fila 1: 5 pestanas con simbolos (clic = vista, doble clic = bypass) + A/B/A->B + Undo/Redo + BYPASS + OS
+    // Fila 1 de cabecera: Pestanas de modulos (clic = vista, doble clic = bypass) + A/B + BYPASS + Oversampling
     ModuleTabButton tabButtons[5] {
         ModuleTabButton(ModuleTabButton::IconPreFx,  "PRE FX"),
         ModuleTabButton(ModuleTabButton::IconAmps,   "AMPS"),
@@ -55,25 +51,17 @@ private:
         ModuleTabButton(ModuleTabButton::IconEq,     "EQ 9-BAND"),
         ModuleTabButton(ModuleTabButton::IconPostFx, "POST FX")
     };
-
     juce::TextButton slotABtn { "A" };
     juce::TextButton slotBBtn { "B" };
-    juce::TextButton copyABBtn { "A>B" };
-    juce::TextButton undoBtn { juce::String::fromUTF8("\xe2\x86\xb6") };
-    juce::TextButton redoBtn { juce::String::fromUTF8("\xe2\x86\xb7") };
     juce::TextButton globalBypassBtn { "BYPASS" };
-
     juce::ValueTree stateSlotA, stateSlotB;
     int activeABSlot = 0;
-
-    std::vector<juce::ValueTree> undoStack;
-    std::vector<juce::ValueTree> redoStack;
-    bool applyingHistory = false;
 
     juce::Label osLabel;
     juce::ComboBox osCombo;
 
-    // Fila 2: [INPUT] | [GATE + pill] | [INPUT MODE] | [< > SAVE ... + Combo] | [DOUBLER + pill] | [OUTPUT]
+    // Fila 2 de cabecera:
+    // [INPUT] | [GATE + pill] | [INPUT MODE Stereo/Mono] | [< > SAVE ... + Combo] | [DOUBLER + pill] | [OUTPUT]
     juce::Label inputHeaderLabel, gateHeaderLabel, inputModeHeaderLabel, doublerHeaderLabel, outputHeaderLabel;
     juce::Slider inputSlider, gateThreshSlider, doublerSpreadSlider, outputSlider;
     PillToggleButton gateToggle { juce::Colour(0xff38bdf8) };

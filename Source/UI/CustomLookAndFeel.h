@@ -135,7 +135,6 @@ public:
         g.setColour(juce::Colours::black.withAlpha(0.58f));
         g.fillEllipse(cx - radius + radius * 0.06f, cy - radius + radius * 0.14f, radius * 2.0f, radius * 2.0f);
 
-        // Arco base continuo y simetrico
         juce::Path trackArc;
         trackArc.addCentredArc(cx, cy, arcR, arcR, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
         g.setColour(juce::Colours::black.withAlpha(0.45f));
@@ -150,7 +149,6 @@ public:
             g.strokePath(valueArc, juce::PathStrokeType(strokeW * 1.12f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
-        // Marcas discretas limpias si tiene discreteSteps
         const int steps = (int)slider.getProperties().getWithDefault("discreteSteps", 0);
         if (steps >= 2)
         {
@@ -335,7 +333,6 @@ private:
     juce::Colour accent;
 };
 
-// Pestana estilo barra superior Neural con simbolos limpios + doble clic para bypass de bloque
 class ModuleTabButton : public juce::Button
 {
 public:
@@ -414,7 +411,6 @@ public:
         {
             case IconPreFx:
             {
-                // Simbolo de pedal / onda previa
                 auto r = juce::Rectangle<float>(cx - icS * 0.7f, cy - icS * 0.85f, icS * 1.4f, icS * 1.7f);
                 g.drawRoundedRectangle(r, 2.5f, 1.5f);
                 g.fillEllipse(cx - 1.8f, cy - icS * 0.35f, 3.6f, 3.6f);
@@ -423,7 +419,6 @@ public:
             }
             case IconAmps:
             {
-                // Simbolo de cabezal de amplificador
                 auto r = juce::Rectangle<float>(cx - icS * 0.95f, cy - icS * 0.55f, icS * 1.9f, icS * 1.1f);
                 g.drawRoundedRectangle(r, 2.5f, 1.5f);
                 g.drawLine(cx - icS * 0.5f, cy, cx + icS * 0.5f, cy, 1.3f);
@@ -431,7 +426,6 @@ public:
             }
             case IconCabIr:
             {
-                // Simbolo de pantalla / cono de altavoz
                 auto r = juce::Rectangle<float>(cx - icS * 0.78f, cy - icS * 0.78f, icS * 1.56f, icS * 1.56f);
                 g.drawRoundedRectangle(r, 2.5f, 1.5f);
                 g.drawEllipse(cx - icS * 0.45f, cy - icS * 0.45f, icS * 0.9f, icS * 0.9f, 1.4f);
@@ -440,7 +434,6 @@ public:
             }
             case IconEq:
             {
-                // Simbolo de ecualizador de bandas
                 const float offsets[3] = { -icS * 0.55f, 0.0f, icS * 0.55f };
                 const float caps[3]    = { -icS * 0.2f, icS * 0.25f, -icS * 0.35f };
                 for (int k = 0; k < 3; ++k)
@@ -454,7 +447,6 @@ public:
             case IconPostFx:
             default:
             {
-                // Simbolo de reverb/delay espacial (anillos concentricos)
                 g.drawEllipse(cx - icS * 0.75f, cy - icS * 0.75f, icS * 1.5f, icS * 1.5f, 1.4f);
                 g.drawEllipse(cx - icS * 0.42f, cy - icS * 0.42f, icS * 0.84f, icS * 0.84f, 1.3f);
                 g.fillEllipse(cx - 2.0f, cy - 2.0f, 4.0f, 4.0f);
@@ -462,7 +454,6 @@ public:
             }
         }
 
-        // LED discreto de estado (verde = activo, gris/ambar = bypassed)
         g.setColour(moduleBypassed ? juce::Colour(0xfff59e0b) : juce::Colour(0xff22c55e));
         g.fillEllipse(b.getRight() - 8.5f, b.getCentreY() - 2.5f, 5.0f, 5.0f);
     }
