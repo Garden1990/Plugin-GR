@@ -119,7 +119,7 @@ public:
 
         updatePrecisionAttackReadout();
         installHoverHelp();
-        startTimerHz(25);
+        // Timer iniciado al mostrarse
     }
 
     ~PreFxViewComponent() override
@@ -133,6 +133,8 @@ public:
         for (const auto& id : ids)
             apvts.removeParameterListener(id, this);
     }
+
+    void visibilityChanged() override { if (isVisible()) startTimerHz(25); else stopTimer(); }
 
     void setCompressorGainReductionDb(float grDb)
     {
