@@ -49,7 +49,7 @@ public:
         tuningCombo.onChange = [this] { repaint(); };
         addAndMakeVisible(tuningCombo);
 
-        // Timer iniciado al mostrar el afinador
+        startTimerHz(30);
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -71,8 +71,6 @@ public:
                 closeCallback();
         }
     }
-
-    void visibilityChanged() override { if (isVisible()) startTimerHz(30); else stopTimer(); }
 
     void paint(juce::Graphics& g) override
     {

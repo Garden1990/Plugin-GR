@@ -2,7 +2,6 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
 #include <vector>
-#include <array>
 #include "Parameters/ParameterLayout.h"
 #include "DSP/PreEffectsEngine.h"
 #include "DSP/DualIRLoader.h"
@@ -86,7 +85,7 @@ private:
     juce::File irFolder;
     juce::File factoryIrFolder;
     juce::File presetsFolder;
-    juce::String currentPresetName { "00 - Default Clean Rig" };
+    juce::String currentPresetName { "01 - BE-100 Rock Anthem" };
     juce::Array<juce::File> availableIRFiles;
     std::unique_ptr<juce::PropertiesFile> appProperties;
 
@@ -98,8 +97,6 @@ private:
     double currentSampleRate = 44100.0;
     std::vector<float> pitchRingBuffer;
     int pitchWritePos = 0;
-    std::array<float, 7> pitchMedianHist { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-    int pitchMedianIdx = 0;
     juce::AudioBuffer<float> autoMatchScratchBuffer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RioaudioProcessor)

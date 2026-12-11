@@ -119,7 +119,7 @@ public:
 
         updatePrecisionAttackReadout();
         installHoverHelp();
-        // Timer iniciado al mostrarse
+        startTimerHz(25);
     }
 
     ~PreFxViewComponent() override
@@ -133,8 +133,6 @@ public:
         for (const auto& id : ids)
             apvts.removeParameterListener(id, this);
     }
-
-    void visibilityChanged() override { if (isVisible()) startTimerHz(25); else stopTimer(); }
 
     void setCompressorGainReductionDb(float grDb)
     {
@@ -539,13 +537,11 @@ private:
 
     void parameterChanged(const juce::String& paramID, float) override
     {
-        juce::Component::SafePointer<PreFxViewComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis, paramID]
+        juce::MessageManager::callAsync([this, paramID]
         {
-            if (safeThis == nullptr) return;
             if (paramID == ParamIDs::precAttack)
-                safeThis->updatePrecisionAttackReadout();
-            safeThis->repaint();
+                updatePrecisionAttackReadout();
+            repaint();
         });
     }
 

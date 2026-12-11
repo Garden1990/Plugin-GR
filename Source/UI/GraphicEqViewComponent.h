@@ -538,12 +538,10 @@ private:
 
     void parameterChanged(const juce::String&, float) override
     {
-        juce::Component::SafePointer<GraphicEqViewComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis]
+        juce::MessageManager::callAsync([this]
         {
-            if (safeThis == nullptr) return;
-            safeThis->updateHeaderReadouts();
-            safeThis->repaint();
+            updateHeaderReadouts();
+            repaint();
         });
     }
 

@@ -86,7 +86,7 @@ public:
 
         updateFilters(p);
 
-        // 1. NOISE GATE
+        // 1. NOISE GATE CON SIDECHAIN HPF + HOLD ANTI-CHATTERING
         if (p.gateOn)
         {
             const float threshLin = juce::Decibels::decibelsToGain(p.gateThreshDb);
@@ -95,7 +95,7 @@ public:
             const float relCoeff = std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
             const float gateOpenSmooth  = 1.0f - std::exp(-1.0f / (float)(sampleRate * 0.0015));
             const float gateCloseSmooth = 1.0f - std::exp(-1.0f / (float)(sampleRate * (juce::jmax(10.0f, p.gateReleaseMs) * 0.001)));
-            const int holdSamples = (int)(sampleRate * 0.018);
+            const int holdSamples = (int)(sampleRate * 0.018); // 18 ms de hold para evitar cortes abruptos en palm-mutes
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -140,11 +140,11 @@ public:
             gateHoldCounter = 0;
         }
 
-        // 2. COMPRESSOR + medidor GR en tiempo real
+        // 2. COMPRESSOR (Soft-knee + mezcla paralela)
         if (p.compOn)
         {
             const float amt = p.compAmount / 10.0f;
-            const float threshDb = -16.0f - amt * 28.0f;
+            const float threshDb = -10.0f - amt * 26.0f;
             const float ratio = 2.5f + amt * 5.5f;
             const float kneeWidth = 6.0f;
             const double attSec = p.compSnappy ? 0.0022 : juce::jlimit(0.0005, 0.060, (double)p.compAttackMs * 0.001);
@@ -153,8 +153,6 @@ public:
             const float relC = std::exp(-1.0f / (float)(sampleRate * relSec));
             const float makeup = juce::Decibels::decibelsToGain((p.compLevel - 5.0f) * 3.0f + amt * 6.5f);
             const float mix = juce::jlimit(0.0f, 1.0f, p.compMixPct / 100.0f);
-
-            float maxBlockGrDb = 0.0f;
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -181,10 +179,8 @@ public:
                     gainRedDb = -(1.0f - 1.0f / ratio) * (x * x) / (2.0f * kneeWidth);
                 }
 
-                const float grAbs = juce::jlimit(0.0f, 18.0f, std::abs(gainRedDb));
-                if (grAbs > maxBlockGrDb)
-                    maxBlockGrDb = grAbs;
-
+                const float grDbClamped = juce::jlimit(-24.0f, 0.0f, gainRedDb);
+                compGainReductionDb.store(std::abs(grDbClamped), std::memory_order_relaxed);
                 const float g = juce::Decibels::decibelsToGain(gainRedDb) * makeup;
                 for (int ch = 0; ch < chCount; ++ch)
                 {
@@ -193,17 +189,9 @@ public:
                     buffer.setSample(ch, i, dry * (1.0f - mix) + wet * mix);
                 }
             }
-
-            float prevGr = compGainReductionDb.load(std::memory_order_relaxed);
-            compGainReductionDb.store(maxBlockGrDb > prevGr ? maxBlockGrDb : prevGr * 0.85f, std::memory_order_relaxed);
-        }
-        else
-        {
-            float prevGr = compGainReductionDb.load(std::memory_order_relaxed);
-            compGainReductionDb.store(prevGr * 0.75f, std::memory_order_relaxed);
         }
 
-        // 3. CLASSIC TS
+        // 3. CLASSIC TS (Soft-clipping asimétrico + DC block)
         if (p.tsOn)
         {
             const float drive = 1.2f + std::pow(p.tsDrive / 10.0f, 1.3f) * 14.0f;
@@ -227,7 +215,7 @@ public:
             }
         }
 
-        // 4. PRECISION DRIVE
+        // 4. PRECISION DRIVE (Attack 6-pos + Mid + Bright + DC block)
         if (p.precOn)
         {
             const float drive = 1.1f + std::pow(p.precDrive / 10.0f, 1.35f) * 13.0f;
@@ -248,7 +236,7 @@ public:
             }
         }
 
-        // 5. KLON CENTAUR
+        // 5. KLON CENTAUR (Dual-ganged clean/dirty blend + Bass/Treble + DC block)
         if (p.klonOn)
         {
             const float gNorm = p.klonGain / 10.0f;

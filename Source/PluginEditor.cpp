@@ -15,7 +15,6 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
           [this] { tunerOverlay.setVisible(false); tunerBtn.setToggleState(false, juce::dontSendNotification); })
 {
     setLookAndFeel(&lnf);
-    // setWantsKeyboardFocus desactivado en arranque
 
     const juce::String bypassIds[] = {
         ParamIDs::preFxBypass, ParamIDs::ampBypass, ParamIDs::irBypass,
@@ -297,20 +296,10 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
 
     addChildComponent(tunerOverlay);
 
-
-    auto hookSliderUndo = [this](juce::Slider& s)
-    {
-        s.onDragStart = [this] { recordUndoSnapshot(); };
-    };
-    hookSliderUndo(inputSlider);
-    hookSliderUndo(gateThreshSlider);
-    hookSliderUndo(doublerSpreadSlider);
-    hookSliderUndo(outputSlider);
-
     installGlobalHoverHelp();
+    refreshCabIRView();
     syncTabBypassVisuals();
     setActiveTab(1);
-    refreshCabIRView();
     startTimerHz(25);
 }
 
@@ -326,34 +315,9 @@ RioaudioEditor::~RioaudioEditor()
     setLookAndFeel(nullptr);
 }
 
-
-bool RioaudioEditor::keyPressed(const juce::KeyPress& key)
-{
-    if (key.getModifiers().isCommandDown())
-    {
-        const int kc = key.getKeyCode();
-        const auto tChar = key.getTextCharacter();
-        if (kc == 'Z' || kc == 'z' || tChar == 'z' || tChar == 'Z')
-        {
-            if (key.getModifiers().isShiftDown())
-                performRedo();
-            else
-                performUndo();
-            return true;
-        }
-        if (kc == 'Y' || kc == 'y' || tChar == 'y' || tChar == 'Y')
-        {
-            performRedo();
-            return true;
-        }
-    }
-    return false;
-}
-
 void RioaudioEditor::parameterChanged(const juce::String&, float)
 {
-    juce::Component::SafePointer<RioaudioEditor> safeThis(this);
-    juce::MessageManager::callAsync([safeThis] { if (safeThis != nullptr) safeThis->syncTabBypassVisuals(); });
+    juce::MessageManager::callAsync([this] { syncTabBypassVisuals(); });
 }
 
 void RioaudioEditor::syncTabBypassVisuals()
@@ -474,9 +438,6 @@ void RioaudioEditor::copyAToB()
 
 void RioaudioEditor::timerCallback()
 {
-    if (!isShowing() || getWidth() <= 0 || getHeight() <= 0)
-        return;
-
     float inL = processor.getInputLevel();
     float outL = processor.getOutputLevel();
     if (std::abs(inL - meterIn) > 0.005f || std::abs(outL - meterOut) > 0.005f)
@@ -755,7 +716,7 @@ void RioaudioEditor::resized()
     redoBtn.setBounds(S(141.0f), S(7.0f), S(24.0f), S(26.0f));
     slotABtn.setBounds(S(172.0f), S(7.0f), S(24.0f), S(26.0f));
     slotBBtn.setBounds(S(199.0f), S(7.0f), S(24.0f), S(26.0f));
-    copyABBtn.setBounds(S(222.0f), S(7.0f), S(42.0f), S(26.0f));
+    copyABBtn.setBounds(S(226.0f), S(7.0f), S(34.0f), S(26.0f));
 
     int tabW = S(84.0f);
     int startX = (getWidth() - tabW * 5) / 2 + S(12.0f);

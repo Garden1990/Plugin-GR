@@ -19,7 +19,6 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
-    bool keyPressed(const juce::KeyPress& key) override;
 
 private:
     void timerCallback() override;

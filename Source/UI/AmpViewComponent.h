@@ -695,8 +695,7 @@ private:
 
     void parameterChanged(const juce::String&, float) override
     {
-        juce::Component::SafePointer<AmpViewComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis] { if (safeThis != nullptr) safeThis->refreshAmpStyle(); });
+        juce::MessageManager::callAsync([this] { refreshAmpStyle(); });
     }
 
     void refreshAmpStyle()

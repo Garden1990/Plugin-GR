@@ -523,8 +523,7 @@ private:
                 if (otherParam->getValue() > 0.5f)
                     otherParam->setValueNotifyingHost(0.0f);
         }
-        juce::Component::SafePointer<CabIRViewComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis] { if (safeThis != nullptr) safeThis->repaint(); });
+        juce::MessageManager::callAsync([this] { repaint(); });
     }
 
     void installHoverHelp()
