@@ -1,7 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cmath>
-#include <array>
 
 class TunerOverlayComponent : public juce::Component,
                               private juce::Timer
@@ -14,8 +13,6 @@ public:
           fetchLevel(std::move(getLevelFn)),
           closeCallback(std::move(onCloseFn))
     {
-        setWantsKeyboardFocus(true);
-
         closeBtn.setButtonText("CERRAR");
         closeBtn.onClick = [this] { if (closeCallback) closeCallback(); };
         addAndMakeVisible(closeBtn);
@@ -28,14 +25,6 @@ public:
         };
         addAndMakeVisible(calDownBtn);
 
-        calUpBtn.setButtonText("+");
-        calUpBtn.onClick = [this]
-        {
-            a4RefHz = juce::jlimit(430.0f, 450.0f, a4RefHz + 0.5f);
-            repaint();
-        };
-        addAndMakeVisible(calUpBtn);
-
         calResetBtn.setButtonText("440");
         calResetBtn.onClick = [this]
         {
@@ -43,6 +32,14 @@ public:
             repaint();
         };
         addAndMakeVisible(calResetBtn);
+
+        calUpBtn.setButtonText("+");
+        calUpBtn.onClick = [this]
+        {
+            a4RefHz = juce::jlimit(430.0f, 450.0f, a4RefHz + 0.5f);
+            repaint();
+        };
+        addAndMakeVisible(calUpBtn);
 
         tuningCombo.addItemList({ "Standard (E A D G B E)", "Drop D (D A D G B E)", "Drop C (C G C F A D)", "Bass 4 (E A D G)" }, 1);
         tuningCombo.setSelectedId(1, juce::dontSendNotification);
@@ -52,36 +49,16 @@ public:
         startTimerHz(30);
     }
 
-    bool keyPressed(const juce::KeyPress& key) override
-    {
-        if (key == juce::KeyPress::escapeKey)
-        {
-            if (closeCallback)
-                closeCallback();
-            return true;
-        }
-        return false;
-    }
-
-    void mouseDown(const juce::MouseEvent& e) override
-    {
-        if (!getCardRect().contains(e.position))
-        {
-            if (closeCallback)
-                closeCallback();
-        }
-    }
-
     void paint(juce::Graphics& g) override
     {
         auto b = getLocalBounds().toFloat();
-        g.setColour(juce::Colour(0xff06080f).withAlpha(0.86f));
+        g.setColour(juce::Colour(0xff06080f).withAlpha(0.84f));
         g.fillRect(b);
 
         auto card = getCardRect();
 
         juce::ColourGradient grad(juce::Colour(0xff161d2e), card.getX(), card.getY(),
-                                  juce::Colour(0xff0c111c), card.getX(), card.getBottom(), false);
+                                  juce::Colour(0xff0d121d), card.getX(), card.getBottom(), false);
         g.setGradientFill(grad);
         g.fillRoundedRectangle(card, 14.0f);
         g.setColour(juce::Colour(0xff38bdf8).withAlpha(0.75f));
@@ -90,7 +67,7 @@ public:
         g.setColour(juce::Colour(0xff94a3b8));
         g.setFont(juce::FontOptions(12.5f, juce::Font::bold));
         g.drawText("AFINADOR CROMATICO  |  A4 = " + juce::String(a4RefHz, 1) + " Hz",
-                   juce::Rectangle<float>(card.getX() + 18.0f, card.getY() + 12.0f, 220.0f, 24.0f).toNearestInt(),
+                   juce::Rectangle<float>(card.getX() + 18.0f, card.getY() + 12.0f, 230.0f, 24.0f).toNearestInt(),
                    juce::Justification::centredLeft);
 
         juce::String sigStatus = "SIN SENAL";
@@ -119,7 +96,7 @@ public:
         g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
         g.drawText(sigStatus, sigBadge.toNearestInt(), juce::Justification::centred);
 
-        const bool hasSignal = currentLevel > 0.0025f && currentFreq > 32.0f && currentFreq < 1300.0f;
+        const bool hasSignal = currentLevel > 0.002f && currentFreq > 35.0f && currentFreq < 1200.0f;
 
         juce::String noteText = "--";
         juce::String centsText = "Toca una cuerda...";
@@ -131,7 +108,7 @@ public:
         {
             const double midi = 69.0 + 12.0 * std::log2(currentFreq / (double)a4RefHz);
             nearestMidi = juce::roundToInt(midi);
-            cents = juce::jlimit(-50.0f, 50.0f, (float)((midi - nearestMidi) * 100.0));
+            cents = (float)((midi - nearestMidi) * 100.0);
 
             static const char* noteNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
             int noteIdx = ((nearestMidi % 12) + 12) % 12;
@@ -143,39 +120,34 @@ public:
         }
 
         auto noteArea = juce::Rectangle<float>(card.getX() + 20.0f, card.getY() + 66.0f, card.getWidth() - 40.0f, 68.0f);
-        g.setColour(hasSignal ? (inTune ? juce::Colour(0xff22c55e) : juce::Colours::white) : juce::Colour(0xff94a3b8));
+        g.setColour(inTune ? juce::Colour(0xff22c55e) : juce::Colours::white);
         g.setFont(juce::FontOptions(52.0f, juce::Font::bold));
         g.drawText(noteText, noteArea.toNearestInt(), juce::Justification::centred);
 
-        auto meter = juce::Rectangle<float>(card.getX() + 36.0f, card.getY() + 142.0f, card.getWidth() - 72.0f, 28.0f);
-        g.setColour(juce::Colour(0xff080c14));
+        auto meter = juce::Rectangle<float>(card.getX() + 36.0f, card.getY() + 140.0f, card.getWidth() - 72.0f, 26.0f);
+        g.setColour(juce::Colour(0xff090d16));
         g.fillRoundedRectangle(meter, 6.0f);
         g.setColour(juce::Colours::white.withAlpha(0.18f));
         g.drawRoundedRectangle(meter, 6.0f, 1.0f);
 
         const float cx = meter.getCentreX();
-        g.setColour(juce::Colour(0xff22c55e).withAlpha(0.28f));
-        g.fillRect(cx - 12.0f, meter.getY() + 2.0f, 24.0f, meter.getHeight() - 4.0f);
-
-        for (int m : { -25, 0, 25 })
-        {
-            const float mx = cx + (m / 50.0f) * (meter.getWidth() * 0.46f);
-            g.setColour(m == 0 ? juce::Colour(0xff22c55e) : juce::Colours::white.withAlpha(0.35f));
-            g.drawVerticalLine((int)mx, meter.getY() + 2.0f, meter.getBottom() - 2.0f);
-        }
+        g.setColour(juce::Colour(0xff22c55e).withAlpha(0.35f));
+        g.fillRect(cx - 10.0f, meter.getY() + 2.0f, 20.0f, meter.getHeight() - 4.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.75f));
+        g.drawVerticalLine((int)cx, meter.getY(), meter.getBottom());
 
         if (hasSignal)
         {
             const float norm = juce::jlimit(-1.0f, 1.0f, cents / 50.0f);
             const float px = cx + norm * (meter.getWidth() * 0.46f);
             g.setColour(inTune ? juce::Colour(0xff22c55e) : juce::Colour(0xfff59e0b));
-            g.fillRoundedRectangle(px - 4.5f, meter.getY() + 2.0f, 9.0f, meter.getHeight() - 4.0f, 3.0f);
+            g.fillRoundedRectangle(px - 4.0f, meter.getY() + 2.0f, 8.0f, meter.getHeight() - 4.0f, 3.0f);
         }
 
-        g.setColour(hasSignal ? (inTune ? juce::Colour(0xff86efac) : juce::Colour(0xffe2e8f0)) : juce::Colour(0xff94a3b8));
+        g.setColour(inTune ? juce::Colour(0xff86efac) : juce::Colour(0xffcbd5e1));
         g.setFont(juce::FontOptions(13.5f, juce::Font::bold));
         g.drawText(centsText,
-                   juce::Rectangle<float>(card.getX() + 20.0f, card.getY() + 174.0f, card.getWidth() - 40.0f, 24.0f).toNearestInt(),
+                   juce::Rectangle<float>(card.getX() + 20.0f, card.getY() + 170.0f, card.getWidth() - 40.0f, 24.0f).toNearestInt(),
                    juce::Justification::centred);
 
         drawStringGuide(g, card, nearestMidi, hasSignal);
@@ -184,13 +156,12 @@ public:
     void resized() override
     {
         auto card = getCardRect().toNearestInt();
-        closeBtn.setBounds(card.getRight() - 88, card.getY() + 10, 76, 26);
+        closeBtn.setBounds(card.getRight() - 94, card.getY() + 10, 80, 26);
 
+        tuningCombo.setBounds(card.getX() + 120, card.getY() + 41, 186, 24);
         calDownBtn.setBounds(card.getRight() - 168, card.getY() + 42, 24, 22);
         calResetBtn.setBounds(card.getRight() - 140, card.getY() + 42, 36, 22);
         calUpBtn.setBounds(card.getRight() - 100, card.getY() + 42, 24, 22);
-
-        tuningCombo.setBounds(card.getX() + 120, card.getY() + 41, 186, 24);
     }
 
 private:
@@ -198,7 +169,7 @@ private:
     {
         auto b = getLocalBounds().toFloat();
         return b.withSizeKeepingCentre(juce::jmin(560.0f, b.getWidth() * 0.88f),
-                                     juce::jmin(295.0f, b.getHeight() * 0.78f));
+                                     juce::jmin(292.0f, b.getHeight() * 0.78f));
     }
 
     void drawStringGuide(juce::Graphics& g, juce::Rectangle<float> card, int detectedMidi, bool hasSignal) const
@@ -220,7 +191,7 @@ private:
         const int tIdx = juce::jlimit(0, 3, tuningCombo.getSelectedItemIndex());
         const auto& tp = presets[tIdx];
 
-        auto strip = juce::Rectangle<float>(card.getX() + 28.0f, card.getBottom() - 44.0f, card.getWidth() - 56.0f, 28.0f);
+        auto strip = juce::Rectangle<float>(card.getX() + 28.0f, card.getBottom() - 42.0f, card.getWidth() - 56.0f, 26.0f);
         const float pillW = (strip.getWidth() - (tp.count - 1) * 8.0f) / (float)tp.count;
 
         for (int i = 0; i < tp.count; ++i)
@@ -253,7 +224,7 @@ private:
     std::function<void()> closeCallback;
 
     juce::TextButton closeBtn;
-    juce::TextButton calDownBtn, calUpBtn, calResetBtn;
+    juce::TextButton calDownBtn, calResetBtn, calUpBtn;
     juce::ComboBox tuningCombo;
 
     float a4RefHz = 440.0f;
