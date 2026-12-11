@@ -15,7 +15,7 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
           [this] { tunerOverlay.setVisible(false); tunerBtn.setToggleState(false, juce::dontSendNotification); })
 {
     setLookAndFeel(&lnf);
-    setWantsKeyboardFocus(true);
+    // setWantsKeyboardFocus desactivado en arranque
 
     const juce::String bypassIds[] = {
         ParamIDs::preFxBypass, ParamIDs::ampBypass, ParamIDs::irBypass,
@@ -308,9 +308,9 @@ RioaudioEditor::RioaudioEditor(RioaudioProcessor& p)
     hookSliderUndo(outputSlider);
 
     installGlobalHoverHelp();
-    refreshCabIRView();
     syncTabBypassVisuals();
     setActiveTab(1);
+    refreshCabIRView();
     startTimerHz(25);
 }
 
@@ -474,6 +474,9 @@ void RioaudioEditor::copyAToB()
 
 void RioaudioEditor::timerCallback()
 {
+    if (!isShowing() || getWidth() <= 0 || getHeight() <= 0)
+        return;
+
     float inL = processor.getInputLevel();
     float outL = processor.getOutputLevel();
     if (std::abs(inL - meterIn) > 0.005f || std::abs(outL - meterOut) > 0.005f)

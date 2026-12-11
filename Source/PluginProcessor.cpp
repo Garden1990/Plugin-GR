@@ -444,21 +444,9 @@ void RioaudioProcessor::rescanIRFolder()
         auto factoryFiles = factoryIrFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
         factoryFiles.sort();
 
-        // Sincronizar subcarpetas en irFolder si esta vacia
-        if (irFolder.isDirectory() && irFolder.findChildFiles(juce::File::findFiles, true, "*.wav").isEmpty())
-        {
-            for (const auto& src : factoryFiles)
-            {
-                juce::String rel = src.getRelativePathFrom(factoryIrFolder);
-                auto dst = irFolder.getChildFile(rel);
-                dst.getParentDirectory().createDirectory();
-                if (!dst.existsAsFile())
-                    src.copyFileTo(dst);
-            }
-        }
-
         for (const auto& f : factoryFiles)
-            availableIRFiles.addIfNotAlreadyThere(f);
+            if (f.existsAsFile() && f.getSize() > 44)
+                availableIRFiles.addIfNotAlreadyThere(f);
     }
 
     if (irFolder.isDirectory())
@@ -466,14 +454,19 @@ void RioaudioProcessor::rescanIRFolder()
         auto userFiles = irFolder.findChildFiles(juce::File::findFiles, true, "*.wav");
         userFiles.sort();
         for (const auto& f : userFiles)
-            availableIRFiles.addIfNotAlreadyThere(f);
+            if (f.existsAsFile() && f.getSize() > 44)
+                availableIRFiles.addIfNotAlreadyThere(f);
     }
 }
 
 void RioaudioProcessor::ensureDefaultIRLoaded()
 {
     if (!irLoader.isLoadedA() && availableIRFiles.size() > 0)
-        loadIRSlotA(availableIRFiles.getFirst());
+    {
+        auto firstIr = availableIRFiles.getFirst();
+        if (firstIr.existsAsFile() && firstIr.getSize() > 44 && firstIr.getSize() < 20000000)
+            loadIRSlotA(firstIr);
+    }
 }
 
 juce::File RioaudioProcessor::findBundledPresetsFolder() const
